@@ -16,10 +16,18 @@ import {
   deleteWasteRecord,
   confirmWasteMonth,
 } from '../lib/waste'
-import { currentMonthJST, shiftMonth, daysInMonth, weekdayInfo, fetchHolidays } from '../lib/reports'
+import { todayJST, shiftMonth, daysInMonth, weekdayInfo, fetchHolidays } from '../lib/reports'
 import { HistoryPanel, YearSummaryPanel } from '../components/YearCompareCharts'
 import './Dashboard.css'
 import './Waste.css'
+
+// 入力タブの最初に出す月。毎月10日（JST）までは前月分の集計表を入力・取込する時期なので前月を出す
+// （2026-12-01〜。12月1日に当月のまま11月分を取り込んでしまったことがあったため）
+function defaultInputMonth() {
+  const today = todayJST()
+  const month = today.slice(0, 7)
+  return Number(today.slice(8, 10)) <= 10 ? shiftMonth(month, -1) : month
+}
 
 // 廃棄物実測値管理（BKBビル・一般廃棄物。2026-09-03〜）。docs/waste-plan.md 参照。
 // 紙の「廃棄物実測集計表」（1ヶ月1枚・日×1〜7階）をそのまま画面の表として再現し、
@@ -32,7 +40,7 @@ export default function Waste() {
 
   // 'month'＝入力 | 'year'＝年度集計 | 'history'＝過去推移（2026-11-24〜 タブ名を「月別」から「入力」に、過去推移を追加）
   const [viewMode, setViewMode] = useState('month')
-  const [month, setMonth] = useState(currentMonthJST())
+  const [month, setMonth] = useState(defaultInputMonth)
   const [fiscalYear, setFiscalYear] = useState(currentFiscalYear())
   const [records, setRecords] = useState([])
   // 年度集計で前年度と比べるための前年度の実測値（2026-11-24〜）

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useBodyScrollLock from '../lib/useBodyScrollLock'
 import { IconChevronLeft, IconChevronRight } from './Icons'
 import PdfBusyOverlay from './PdfBusyOverlay'
-import { parseWasteExcelBuffer, parseWasteExcelFile } from '../lib/wasteExcelImport'
+import { parseWasteExcelBuffer } from '../lib/wasteExcelImport'
 import { fetchWasteDriveFileBuffer, fetchWasteDriveFiles, importWasteRecords } from '../lib/waste'
 import { shiftMonth } from '../lib/reports'
+import { checkImportMonth } from '../lib/wasteMonthCheck'
+import WasteMonthWarning from './WasteMonthWarning'
 
 // Excel取込（docs/waste-plan.md 5-2改訂。2026-09-09〜）。手書きシートの写真スキャン
 // （Claude Vision）が実際の筆跡で読み取り失敗続きだったため、依頼元がAIチャット等で
@@ -50,6 +52,13 @@ export default function WasteExcelImportModal({ defaultMonth, onClose, onDone })
   const [busy, setBusy] = useState(false)
   const [busyLabel, setBusyLabel] = useState('')
   const [error, setError] = useState('')
+  // 月の取り違えの疑い（2026-12-01〜）: { warnings, suggestedMonth }。出ている間は取り込まずに確認を待つ
+  const [warningState, setMonthWarning] = useState(null)
+  // 確認後に取り込み直すとき、ドライブから取り直さないよう読み込んだ中身を持っておく
+  const bufferRef = useRef({ key: '', buffer: null })
+  // 対象月・ファイルを変えたら、前の警告は取り下げる（出したときの組み合わせと違えば出さない）
+  const warningKey = `${month}|${source}|${driveFileId}|${file?.name || ''}|${file?.lastModified || ''}`
+  const monthWarning = warningState?.key === warningKey ? warningState : null
 
   // ドライブのファイル一覧は、ドライブ側を初めて開いたときに1回だけ取得する
   useEffect(() => {
@@ -89,7 +98,24 @@ export default function WasteExcelImportModal({ defaultMonth, onClose, onDone })
 
   const canSubmit = source === 'drive' ? Boolean(driveFileId) : Boolean(file)
 
-  async function handleSubmit() {
+  async function loadBuffer() {
+    const key = source === 'drive' ? `drive:${driveFileId}` : file ? `file:${file.name}:${file.size}:${file.lastModified}` : ''
+    if (bufferRef.current.key === key && bufferRef.current.buffer) return bufferRef.current.buffer
+    let buffer
+    if (source === 'drive') {
+      setBusyLabel('Googleドライブから取得中…')
+      buffer = await fetchWasteDriveFileBuffer(driveFileId)
+    } else {
+      if (!/\.xlsx$/i.test(file.name || '')) throw new Error('.xlsx形式のファイルを選んでください')
+      setBusyLabel('Excelを読み取り中…')
+      buffer = await file.arrayBuffer()
+    }
+    bufferRef.current = { key, buffer }
+    return buffer
+  }
+
+  // targetMonth: 取り込む月。confirmed: 月の取り違えの警告を確認済み（もう確かめない）
+  async function handleSubmit(targetMonth = month, confirmed = false) {
     if (!canSubmit) {
       setError(source === 'drive' ? 'Googleドライブのファイルを選んでください' : 'Excelファイルを選んでください')
       return
@@ -97,30 +123,47 @@ export default function WasteExcelImportModal({ defaultMonth, onClose, onDone })
     setBusy(true)
     setError('')
     try {
-      let rows
-      if (source === 'drive') {
-        setBusyLabel('Googleドライブから取得中…')
-        const buffer = await fetchWasteDriveFileBuffer(driveFileId)
-        setBusyLabel('読み取り中…')
-        ;({ rows } = await parseWasteExcelBuffer(buffer, month))
-      } else {
-        setBusyLabel('Excelを読み取り中…')
-        ;({ rows } = await parseWasteExcelFile(file, month))
-      }
+      const buffer = await loadBuffer()
+      setBusyLabel('読み取り中…')
+      const { rows, sheetMonth, weekdays } = await parseWasteExcelBuffer(buffer, targetMonth)
       if (rows.length === 0) {
         setError('読み取れる実測値がありませんでした。ファイルの形式をご確認ください。')
         setBusy(false)
         setBusyLabel('')
         return
       }
+      if (!confirmed) {
+        const fileName = source === 'drive' ? driveFiles?.find((f) => f.id === driveFileId)?.name : file?.name
+        const check = checkImportMonth({
+          targetMonth,
+          recordDates: rows.map((r) => r.record_date),
+          sheetMonths: [
+            { label: 'シートの表題', month: sheetMonth },
+            { label: 'ファイル名', month: monthFromName(fileName) },
+          ],
+          weekdays,
+        })
+        if (check.warnings.length > 0) {
+          setMonthWarning({ ...check, key: warningKey })
+          setBusy(false)
+          setBusyLabel('')
+          return
+        }
+      }
       setBusyLabel('保存中…')
-      const { imported, removed } = await importWasteRecords(rows, month)
-      onDone(month, imported, removed)
+      const { imported, removed } = await importWasteRecords(rows, targetMonth)
+      onDone(targetMonth, imported, removed)
     } catch (err) {
       setError(err.message)
       setBusy(false)
       setBusyLabel('')
     }
+  }
+
+  // 警告で「○月として取り込む」を選んだとき。対象月を合わせてから取り込む
+  function handleImportAs(targetMonth) {
+    setMonth(targetMonth)
+    handleSubmit(targetMonth, true)
   }
 
   return (
@@ -228,6 +271,17 @@ export default function WasteExcelImportModal({ defaultMonth, onClose, onDone })
               : '「日・曜日・1〜7階・合計」の列を持つ、添付の記入用シートと同じ形式のExcelファイルを選んでください。'}
           </p>
 
+          {monthWarning && (
+            <WasteMonthWarning
+              warning={monthWarning}
+              month={month}
+              busy={busy}
+              onImportAs={handleImportAs}
+              onImportAnyway={() => handleSubmit(month, true)}
+              onCancel={() => setMonthWarning(null)}
+            />
+          )}
+
           {error && (
             <p className="dashboard-error dashboard-banner" role="alert">
               {error}
@@ -240,7 +294,12 @@ export default function WasteExcelImportModal({ defaultMonth, onClose, onDone })
             <button type="button" className="btn-plain" onClick={onClose} disabled={busy}>
               キャンセル
             </button>
-            <button type="button" className="btn-primary" onClick={handleSubmit} disabled={busy || !canSubmit}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => handleSubmit()}
+              disabled={busy || !canSubmit || Boolean(monthWarning)}
+            >
               {busy ? busyLabel || '処理中…' : '取り込む'}
             </button>
           </div>
