@@ -1,5 +1,6 @@
 import { WASTE_FLOORS } from './waste'
 import { daysInMonth } from './reports'
+import { weekdayIndexOf } from './wasteMonthCheck'
 
 // チャットでの読み取り結果の貼り付け（2026-11-11〜。docs/waste-plan.md 10-11）。
 // アプリからAIを呼ぶとAnthropicのAPIクレジットを使い、撮り直すたびに費用がかかるため、
@@ -65,7 +66,7 @@ function splitLine(line) {
 /**
  * 貼り付けられたCSV（タブ区切り・マークダウンの表も可）を確認画面用の行に変換する。
  * 曜日の列が入っていても読み飛ばす。見出し行・月合計行・範囲外の日は無視する。
- * @returns {{ day: number, floors: Record<string,string>, total: string, unclear: string[] }[]}
+ * @returns {{ day: number, floors: Record<string,string>, total: string, unclear: string[], weekday?: number|null }[]}
  *   月の全日分（貼り付けに無い日は空欄）
  * @throws 読める行が1行も無いとき
  */
@@ -81,8 +82,12 @@ export function parseWasteChatText(text, month) {
     const day = Number(dayMatch[1])
     if (day < 1 || day > lastDay || byDay.has(day)) continue
     cells = cells.slice(1)
-    // 2列目が曜日（数字を含まない1〜3文字の語）なら読み飛ばす
-    if (cells.length > 0 && /^[日月火水木金土祝()（）]{1,4}$/.test(cells[0].normalize('NFKC'))) cells = cells.slice(1)
+    // 2列目が曜日（数字を含まない1〜3文字の語）なら読み飛ばす。曜日は月の取り違えの確認に使う（2026-12-01〜）
+    let weekday = null
+    if (cells.length > 0 && /^[日月火水木金土祝()（）]{1,4}$/.test(cells[0].normalize('NFKC'))) {
+      weekday = weekdayIndexOf(cells[0])
+      cells = cells.slice(1)
+    }
 
     const floors = {}
     const unclear = []
@@ -93,7 +98,7 @@ export function parseWasteChatText(text, month) {
     })
     const t = cellOf(cells[WASTE_FLOORS.length])
     if (t.unclear) unclear.push('total')
-    byDay.set(day, { day, floors, total: t.text, unclear })
+    byDay.set(day, { day, floors, total: t.text, unclear, weekday })
   }
   if (byDay.size === 0) {
     throw new Error('読み取り結果の形式が違います。チャットが返した「日,1F,2F,…」のCSVをそのまま貼り付けてください。')
