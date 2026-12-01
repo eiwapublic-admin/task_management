@@ -25,6 +25,10 @@
 // 戻す（blur → focus）ことで IME に確定させ、すぐ半角に直す。こうすると未確定の状態が残らず、確定の Enter も要らない。
 // 一瞬外して戻す間の focus/blur は window の capture で止め、画面側（読み上げ・TimeInput の確定など）には届けない。
 // ひらがな・英字の変換（電話番号欄にかな等）はこれまでどおり確定を待つ。
+//
+// 句点・読点（2026-12-01 依頼）: 日本語入力オンで小数点のつもりで「.」を打つと「。」になり、数字・記号だけの
+// 判定（DIGIT_LIKE）から外れて変換中のまま残り、続けて打った数字も全角のままになっていた（検針の当月値「1688。７」）。
+// 「。」「｡」「、」「､」も数字・記号の仲間として即座に確定させ、対象の欄では「。」→「.」、「、」→「,」に直す。
 
 const TARGET_INPUTMODES = new Set(['numeric', 'decimal', 'tel'])
 
@@ -47,12 +51,17 @@ export function toHalfWidth(text) {
   })
 }
 
+// 入力欄用: toHalfWidth に加えて、句点を小数点「.」、読点を「,」に（日本語入力オンで「.」「,」を打つとこうなる）
+export function toHalfWidthInput(text) {
+  return toHalfWidth(text).replace(/[。｡]/g, '.').replace(/[、､]/g, ',')
+}
+
 const valueSetter = typeof window !== 'undefined' ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set : null
 
 // 値を半角に直す。変えたら true
 function normalize(el, { notify }) {
   const before = el.value
-  const after = toHalfWidth(before)
+  const after = toHalfWidthInput(before)
   if (after === before) return false
   let start = null
   let end = null
@@ -77,7 +86,7 @@ function normalize(el, { notify }) {
 const composing = new WeakSet()
 
 // 変換中の文字が数字・記号だけか（全角・半角とも）
-const DIGIT_LIKE = /^[0-9\uFF10-\uFF19.,\uFF0E\uFF0C\-\uFF0D\u30FC\u2212+\uFF0B:\uFF1A/\uFF0F\s\u3000]+$/
+const DIGIT_LIKE = /^[0-9\uFF10-\uFF19.,\uFF0E\uFF0C\u3001\u3002\uFF61\uFF64\-\uFF0D\u30FC\u2212+\uFF0B:\uFF1A/\uFF0F\s\u3000]+$/
 
 // 一瞬外して戻している最中の欄（この間の focus/blur は画面側に届けない）
 let refocusing = null
