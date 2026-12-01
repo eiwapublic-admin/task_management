@@ -10,7 +10,9 @@ import {
   wastePhotoRowCheck,
   wastePhotoRowSum,
 } from '../lib/waste'
-import { shiftMonth, weekdayInfo } from '../lib/reports'
+import { daysInMonth, shiftMonth, weekdayInfo } from '../lib/reports'
+import { checkImportMonth } from '../lib/wasteMonthCheck'
+import WasteMonthWarning from './WasteMonthWarning'
 import { buildWasteChatPrompt, parseWasteChatText } from '../lib/wasteChatImport'
 import { copyText } from '../lib/secureShares'
 
@@ -55,6 +57,8 @@ export default function WastePhotoImportModal({ defaultMonth, holidays = {}, onC
   const [busy, setBusy] = useState(false)
   const [busyLabel, setBusyLabel] = useState('')
   const [error, setError] = useState('')
+  // 月の取り違えの疑い（2026-12-01〜）: { warnings, suggestedMonth }
+  const [monthWarning, setMonthWarning] = useState(null)
   const cameraRef = useRef(null)
   const fileRef = useRef(null)
 
@@ -152,7 +156,8 @@ export default function WastePhotoImportModal({ defaultMonth, holidays = {}, onC
     return { list, invalid, count, mismatchDays, unclearCount }
   }, [rows])
 
-  async function handleRegister() {
+  // targetMonth: 登録する月。confirmed: 月の取り違えの警告を確認済み（もう確かめない）
+  async function handleRegister(targetMonth = month, confirmed = false) {
     if (!checked) return
     if (checked.invalid > 0) {
       setError('数値として読めない欄があります（赤い枠の欄を直してください）')
@@ -160,7 +165,8 @@ export default function WastePhotoImportModal({ defaultMonth, holidays = {}, onC
     }
     const payload = []
     for (const r of rows) {
-      const recordDate = `${month}-${String(r.day).padStart(2, '0')}`
+      if (r.day > daysInMonth(targetMonth)) continue
+      const recordDate = `${targetMonth}-${String(r.day).padStart(2, '0')}`
       for (const f of WASTE_FLOORS) {
         const v = parseCell(r.floors[f])
         if (v === null || Number.isNaN(v)) continue
@@ -171,17 +177,31 @@ export default function WastePhotoImportModal({ defaultMonth, holidays = {}, onC
       setError('登録する値がありません')
       return
     }
+    if (!confirmed) {
+      const weekdays = new Map(rows.filter((r) => Number.isInteger(r.weekday)).map((r) => [r.day, r.weekday]))
+      const check = checkImportMonth({ targetMonth, recordDates: payload.map((p) => p.record_date), weekdays })
+      if (check.warnings.length > 0) {
+        setMonthWarning(check)
+        return
+      }
+    }
+    setMonthWarning(null)
     setBusy(true)
     setBusyLabel('登録中…')
     setError('')
     try {
-      const { imported, removed } = await importWasteRecords(payload, month)
-      onDone(month, imported, removed)
+      const { imported, removed } = await importWasteRecords(payload, targetMonth)
+      onDone(targetMonth, imported, removed)
     } catch (err) {
       setError(err.message)
       setBusy(false)
       setBusyLabel('')
     }
+  }
+
+  function handleImportAs(targetMonth) {
+    setMonth(targetMonth)
+    handleRegister(targetMonth, true)
   }
 
   const monthLabel = `${month.replace('-', '年')}月`
@@ -426,6 +446,20 @@ export default function WastePhotoImportModal({ defaultMonth, holidays = {}, onC
           </div>
         )}
 
+        {/* 表が長くても目に入るよう、本文の外（ボタンのすぐ上）に出す */}
+        {rows && monthWarning && (
+          <div className="waste-month-warning-wrap">
+            <WasteMonthWarning
+              warning={monthWarning}
+              month={month}
+              busy={busy}
+              onImportAs={handleImportAs}
+              onImportAnyway={() => handleRegister(month, true)}
+              onCancel={() => setMonthWarning(null)}
+            />
+          </div>
+        )}
+
         <div className="ui-modal-foot">
           <div className="ui-modal-foot-start">
             {rows && (
@@ -435,6 +469,7 @@ export default function WastePhotoImportModal({ defaultMonth, holidays = {}, onC
                 onClick={() => {
                   setRows(null)
                   setError('')
+                  setMonthWarning(null)
                 }}
                 disabled={busy}
               >
@@ -458,8 +493,8 @@ export default function WastePhotoImportModal({ defaultMonth, holidays = {}, onC
               <button
                 type="button"
                 className="btn-primary"
-                onClick={handleRegister}
-                disabled={busy || checked.count === 0}
+                onClick={() => handleRegister()}
+                disabled={busy || checked.count === 0 || Boolean(monthWarning)}
               >
                 {busy ? busyLabel || '処理中…' : `登録する（${checked.count}件）`}
               </button>

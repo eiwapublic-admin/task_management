@@ -15,11 +15,20 @@ import {
   upsertWasteRecord,
   deleteWasteRecord,
   confirmWasteMonth,
+  deleteWasteMonth,
 } from '../lib/waste'
-import { currentMonthJST, shiftMonth, daysInMonth, weekdayInfo, fetchHolidays } from '../lib/reports'
+import { todayJST, shiftMonth, daysInMonth, weekdayInfo, fetchHolidays } from '../lib/reports'
 import { HistoryPanel, YearSummaryPanel } from '../components/YearCompareCharts'
 import './Dashboard.css'
 import './Waste.css'
+
+// 入力タブの最初に出す月。毎月10日（JST）までは前月分の集計表を入力・取込する時期なので前月を出す
+// （2026-12-01〜。12月1日に当月のまま11月分を取り込んでしまったことがあったため）
+function defaultInputMonth() {
+  const today = todayJST()
+  const month = today.slice(0, 7)
+  return Number(today.slice(8, 10)) <= 10 ? shiftMonth(month, -1) : month
+}
 
 // 廃棄物実測値管理（BKBビル・一般廃棄物。2026-09-03〜）。docs/waste-plan.md 参照。
 // 紙の「廃棄物実測集計表」（1ヶ月1枚・日×1〜7階）をそのまま画面の表として再現し、
@@ -32,7 +41,7 @@ export default function Waste() {
 
   // 'month'＝入力 | 'year'＝年度集計 | 'history'＝過去推移（2026-11-24〜 タブ名を「月別」から「入力」に、過去推移を追加）
   const [viewMode, setViewMode] = useState('month')
-  const [month, setMonth] = useState(currentMonthJST())
+  const [month, setMonth] = useState(defaultInputMonth)
   const [fiscalYear, setFiscalYear] = useState(currentFiscalYear())
   const [records, setRecords] = useState([])
   // 年度集計で前年度と比べるための前年度の実測値（2026-11-24〜）
@@ -50,6 +59,9 @@ export default function Waste() {
   // 手書きの集計表の写真読み取り（2026-11-11〜。docs/waste-plan.md 10-10）
   const [photoOpen, setPhotoOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  // 「この月を削除」の確認（2026-12-01〜。別の月の表を取り込んだときのやり直し用）
+  const [deleteMonthOpen, setDeleteMonthOpen] = useState(false)
+  const [deletingMonth, setDeletingMonth] = useState(false)
   const sheetExport = useWasteSheetPdfExport()
 
   const load = useCallback(async () => {
@@ -134,6 +146,21 @@ export default function Waste() {
       setError(err.message)
     } finally {
       setConfirming(false)
+    }
+  }
+
+  async function handleDeleteMonth() {
+    setDeletingMonth(true)
+    setError('')
+    try {
+      const removed = await deleteWasteMonth(month)
+      setRecords([])
+      setDeleteMonthOpen(false)
+      setInfo(`${month.replace('-', '年')}月の実測値を${removed}件削除しました。`)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDeletingMonth(false)
     }
   }
 
@@ -255,6 +282,16 @@ export default function Waste() {
                     Excelアップロード
                   </button>
                 )}
+                {!readOnly && records.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-plain waste-delete-month-btn"
+                    onClick={() => setDeleteMonthOpen(true)}
+                    title="この月の実測値をすべて削除する（別の月の表を取り込んだときのやり直し用）"
+                  >
+                    この月を削除
+                  </button>
+                )}
               </>
             )
           }
@@ -324,6 +361,16 @@ export default function Waste() {
         />
       )}
 
+      {deleteMonthOpen && (
+        <DeleteMonthModal
+          month={month}
+          records={records}
+          busy={deletingMonth}
+          onCancel={() => setDeleteMonthOpen(false)}
+          onConfirm={handleDeleteMonth}
+        />
+      )}
+
       {sheetExport.sheetsPortal}
       {sheetExport.previewModal}
       {sheetExport.busyOverlay}
@@ -372,6 +419,47 @@ function WasteCell({ record, recordDate, floor, readOnly, onSave, onClear }) {
       onBlur={commit}
       aria-label={`${recordDate} ${floor}階`}
     />
+  )
+}
+
+// 「この月を削除」の確認。件数と確認済みの件数を見せてから消す
+function DeleteMonthModal({ month, records, busy, onCancel, onConfirm }) {
+  const label = month.replace('-', '年') + '月'
+  const confirmedCount = records.filter((r) => r.is_confirmed).length
+  return (
+    <div className="ui-overlay" role="dialog" aria-modal="true" onClick={busy ? undefined : onCancel}>
+      <div className="ui-modal is-sm" onClick={(e) => e.stopPropagation()}>
+        <div className="ui-modal-head">
+          <h2>{label}の実測値を削除</h2>
+          <button type="button" className="icon-btn-close" onClick={onCancel} aria-label="閉じる" disabled={busy}>
+            ×
+          </button>
+        </div>
+        <div className="ui-modal-body is-stacked">
+          <p>
+            {label}の実測値<strong>{records.length}件</strong>をすべて削除します。
+            {confirmedCount > 0 && (
+              <>
+                {' '}
+                このうち<strong>{confirmedCount}件は確認済み</strong>の値です。
+              </>
+            )}
+          </p>
+          <p className="ui-note">削除すると元に戻せません。ほかの月のデータは消えません。</p>
+        </div>
+        <div className="ui-modal-foot">
+          <div className="ui-modal-foot-start" />
+          <div className="ui-modal-foot-end">
+            <button type="button" className="btn-plain" onClick={onCancel} disabled={busy}>
+              キャンセル
+            </button>
+            <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
+              {busy ? '削除中…' : `${records.length}件を削除する`}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 

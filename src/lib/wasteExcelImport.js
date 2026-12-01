@@ -1,4 +1,5 @@
 import { daysInMonth } from './reports'
+import { monthFromText, weekdayIndexOf } from './wasteMonthCheck'
 import { listZipEntries, readZipEntry, parseSharedStrings, parseSheetRows, listSheetPaths } from './xlsxRead'
 
 // 廃棄物実測集計表のExcel取込（2026-09-09〜。docs/waste-plan.md 5-2改訂）。
@@ -47,7 +48,10 @@ function findFloorHeader(rows) {
  * @param {File} file .xlsxファイル
  * @param {string} targetMonth 対象月 'YYYY-MM'（見出しの年月表示は読み取らず、
  *   モーダルでユーザーが選んだ月をそのまま使う。日付の組み立てにだけ使う）
- * @returns {{ rows: { record_date: string, floor: string, weight_kg: number }[] }}
+ * @returns {{ rows: { record_date: string, floor: string, weight_kg: number }[],
+ *   sheetMonth: string|null, weekdays: Map<number, number> }}
+ *   sheetMonth＝見出し行より上（表題）に書かれた年月、weekdays＝曜日欄（日 -> 0〜6）。
+ *   どちらも月の取り違えの確認（src/lib/wasteMonthCheck.js）に使う（2026-12-01〜）
  */
 export async function parseWasteExcelFile(file, targetMonth) {
   if (!/\.xlsx$/i.test(file.name || '')) {
@@ -98,12 +102,29 @@ export async function parseWasteExcelBuffer(buffer, targetMonth) {
   const floorColEntries = [...header.floorCols.entries()].sort((a, b) => a[0] - b[0])
   const dayCol = floorColEntries[0][0] - 2
 
+  // 表題（見出し行より上）の「2026年11月」などを読む。月の取り違えの確認用
+  let sheetMonth = null
+  for (const rowNum of [...rows.keys()].sort((a, b) => a - b)) {
+    if (rowNum >= header.headerRowNum || sheetMonth) break
+    for (const value of rows.get(rowNum).values()) {
+      if (typeof value !== 'string') continue
+      sheetMonth = monthFromText(value)
+      if (sheetMonth) break
+    }
+  }
+
   const lastDay = daysInMonth(targetMonth)
   const outRows = []
+  const weekdays = new Map()
   for (const rowNum of [...rows.keys()].sort((a, b) => a - b)) {
     if (rowNum <= header.headerRowNum) continue
     const cells = rows.get(rowNum)
     const day = Number(cells.get(dayCol))
+    // 31日まである月の表を30日の月で読んでも曜日の確認はできるよう、曜日は31日まで拾う
+    if (Number.isInteger(day) && day >= 1 && day <= 31) {
+      const dow = weekdayIndexOf(cells.get(dayCol + 1))
+      if (dow !== null) weekdays.set(day, dow)
+    }
     if (!Number.isInteger(day) || day < 1 || day > lastDay) break
 
     const recordDate = `${targetMonth}-${String(day).padStart(2, '0')}`
@@ -116,5 +137,5 @@ export async function parseWasteExcelBuffer(buffer, targetMonth) {
     }
   }
 
-  return { rows: outRows }
+  return { rows: outRows, sheetMonth, weekdays }
 }

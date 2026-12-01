@@ -147,6 +147,32 @@ export async function handleWasteRecordDelete(req) {
   }
 }
 
+// DELETE /api/waste/records/month?month=YYYY-MM — その月の実測値をすべて削除する（2026-12-01〜。
+// 別の月の集計表を取り込んでしまったときのやり直し用。確認済みの値も消す。画面側で件数を見せて確認してから呼ぶ）
+export async function handleWasteRecordDeleteMonth(req) {
+  const { error } = await requireAuth(req, { write: true })
+  if (error) return error
+  try {
+    const month = new URL(req.url).searchParams.get('month') || ''
+    if (!MONTH_PATTERN.test(month)) return json({ error: 'month の形式が不正です' }, 400)
+    const supabase = getAdminClient()
+    const { data, error: err } = await supabase
+      .from('waste_records')
+      .delete()
+      .gte('record_date', `${month}-01`)
+      .lt('record_date', `${shiftMonth(month, 1)}-01`)
+      .select('id')
+    if (err) {
+      console.error('waste-record-delete-month:', err.message)
+      return json({ error: 'この月の実測値の削除に失敗しました' }, 500)
+    }
+    return json({ ok: true, removed: data?.length || 0 })
+  } catch (err) {
+    console.error('waste-record-delete-month 失敗:', err)
+    return json({ error: 'この月の実測値の削除に失敗しました' }, 500)
+  }
+}
+
 // POST /api/waste/records/confirm-month — その月の残り（OCR取込のまま未確認だった行）を
 // まとめて確認済みにする。値を直したマスは既に upsert 時点で確認済みになっているため対象外
 export async function handleWasteRecordConfirmMonth(req) {

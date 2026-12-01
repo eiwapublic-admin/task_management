@@ -54,6 +54,12 @@ export async function deleteWasteRecord(id) {
   await authFetch(`/api/waste/records?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+// その月の実測値をすべて削除する（確認済みも含む。2026-12-01〜）。削除した件数を返す
+export async function deleteWasteMonth(month) {
+  const data = await authFetch(`/api/waste/records/month?month=${encodeURIComponent(month)}`, { method: 'DELETE' })
+  return data.removed || 0
+}
+
 export async function confirmWasteMonth(month) {
   await authFetch('/api/waste/records/confirm-month', { method: 'POST', body: JSON.stringify({ month }) })
 }
