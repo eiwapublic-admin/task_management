@@ -71,6 +71,26 @@ export async function notifyNewTask({ title }) {
   })
 }
 
+// 1回の巡回で自動登録したタスクをまとめて1通で知らせる（2026-12-01〜）。
+// 以前はタスク1件ごとに notifyNewTask を呼んでいて、1件あたり「購読一覧の取得 1 回＋
+// 端末数ぶんの送信」の外部リクエストを使っていた（端末3台なら1件で4回）。夜間のメールが
+// 溜まる朝8時の巡回では、これが無料プランの上限（1回50件）を食い潰し、取得位置と処理ログの
+// 記録まで失敗していた（12/1 8:00。4件で16回）。まとめれば件数によらず「1＋端末数」で済む。
+export async function notifyNewTasks({ titles }) {
+  const list = (titles || []).map((t) => String(t || '').trim()).filter(Boolean)
+  if (list.length === 0) return
+  if (list.length === 1) {
+    await notifyNewTask({ title: list[0] })
+    return
+  }
+  const shown = list.slice(0, 3).join('、')
+  await sendPush({
+    title: `新しいタスクが${list.length}件追加されました`,
+    body: list.length > 3 ? `${shown} ほか${list.length - 3}件` : shown,
+    url: '/',
+  })
+}
+
 // APIクレジット不足・AI利用の1日あたり上限到達の通知（2026-09-04。依頼）。
 // 気づかないうちに自動分類が止まっていると業務メールを取りこぼすため、
 // 停止した時点で担当者の端末へ知らせる。連続送信の抑止は呼び出し側で行う
