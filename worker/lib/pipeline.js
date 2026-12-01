@@ -9,7 +9,7 @@ import {
 } from './gmail.js'
 import { resolveCalendar, listTodayEvents } from './calendar.js'
 import { classifyEmail, resolveProvider, estimateCostUSD } from './ai/index.js'
-import { notifyNewTask, notifyApiAlert } from './push.js'
+import { notifyNewTasks, notifyApiAlert } from './push.js'
 import { checkDailyLimit, addTodayUsage, setLimitAlert, clearLimitAlert } from './usageLimit.js'
 import { createSubrequestBudget } from './subrequests.js'
 
@@ -345,6 +345,12 @@ export async function runPipeline({ force = false, actor = 'システム（自�
 
   const summary = { fetched: 0, created: 0, replied: 0, updated: 0, nonBusiness: 0, errors: [], creditAlert: null }
   const logRows = []
+  // この巡回で自動登録したタスクの件名（2026-12-01〜）。プッシュ通知は1件ごとに送らず、
+  // 取得位置（手順6）と処理ログ（手順7）を書き終えたあとに1通へまとめて送る。
+  // 通知は「購読一覧の取得＋端末数ぶんの送信」の外部リクエストを使うのに予算（budget）では
+  // 数えておらず、12/1 8:00 の巡回では4件の新規タスクの通知だけで16回使って上限（50）に達し、
+  // 取得位置も処理ログも書けずに終わっていた（8:35 の「最後まで完了していません」の原因）。
+  const newTaskTitles = []
 
   // サブリクエスト（1回のWorker呼び出しで出せる外部リクエスト）の予算（2026-09-04）。
   // 上限に当たってから個別のエラーを拾うのではなく、残りが尽きる前に重い処理を
@@ -1040,12 +1046,8 @@ export async function runPipeline({ force = false, actor = 'システム（自�
       } else {
         summary.created += 1
         existingThreads.add(email.threadId)
-        // 通知の失敗でパイプライン自体を止めないよう、ここでは投げない
-        try {
-          await notifyNewTask({ title })
-        } catch (err) {
-          console.error('push通知失敗:', err)
-        }
+        // 通知は巡回の最後にまとめて1通で送る（newTaskTitles の宣言のコメント参照）
+        newTaskTitles.push(title)
       }
     } catch (err) {
       summary.errors.push(String(err.message || err))
@@ -1309,11 +1311,7 @@ export async function runPipeline({ force = false, actor = 'システム（自�
           } else {
             summary.calendarCreated += 1
             existingMessages.add(ev.id)
-            try {
-              await notifyNewTask({ title: ev.title || '（無題の予定）' })
-            } catch (err) {
-              console.error('push通知失敗:', err)
-            }
+            newTaskTitles.push(ev.title || '（無題の予定）')
           }
         }
       }
@@ -1517,6 +1515,16 @@ export async function runPipeline({ force = false, actor = 'システム（自�
   logRows.unshift({ log_type: 'fetch', level: fetchLevel, actor, message: fetchMessage, detail: summary })
   const { error: logError } = await supabase.from('activity_logs').insert(logRows)
   if (logError) console.error('操作ログの書き込みに失敗:', logError.message)
+
+  // 8) 新規タスクの通知（まとめて1通）。記録をすべて書き終えたあとなので、ここで上限に
+  // 当たっても失われるのは通知だけで、取得位置・ログは守られる。
+  if (newTaskTitles.length > 0) {
+    try {
+      await notifyNewTasks({ titles: newTaskTitles })
+    } catch (err) {
+      console.error('push通知失敗:', err)
+    }
+  }
   return summary
 }
 
