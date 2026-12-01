@@ -173,6 +173,7 @@ import {
   handleWasteRecordUpsert,
   handleWasteRecordDelete,
   handleWasteRecordConfirmMonth,
+  handleWasteRecordDeleteMonth,
   handleWasteRecordImport,
   handleWasteDriveFileList,
   handleWasteDriveFileDownload,
@@ -1495,6 +1496,10 @@ async function route(req, env) {
   }
   if (pathname === '/api/waste/monthly-totals') {
     if (req.method === 'GET') return handleWasteMonthlyTotals(req)
+    return json({ error: 'Method Not Allowed' }, 405)
+  }
+  if (pathname === '/api/waste/records/month') {
+    if (req.method === 'DELETE') return handleWasteRecordDeleteMonth(req)
     return json({ error: 'Method Not Allowed' }, 405)
   }
   if (pathname === '/api/waste/records/confirm-month') {
