@@ -1513,7 +1513,14 @@ export async function runPipeline({ force = false, actor = 'システム（自�
       ? ` / ${fetchLevel === 'E' ? 'エラー' : '注意'} ${summary.errors.length} 件（${summary.errors[0]}）`
       : '')
   logRows.unshift({ log_type: 'fetch', level: fetchLevel, actor, message: fetchMessage, detail: summary })
-  const { error: logError } = await supabase.from('activity_logs').insert(logRows)
+  // 複数行をまとめて insert すると、PostgREST は全行のキーの和集合を列にし、ある行に無い
+  // キーは既定値ではなく NULL で入れる。返信検知などの status_change 行は level を持って
+  // いなかったため、level の NOT NULL 制約違反で**取得サマリーの行ごと**全件が弾かれ、
+  // その回の処理ログが丸ごと消えていた（12/2 8:00。返信検知1件があった回）。
+  // 全行に level を必ず入れる（指定の無い行は I）。
+  const { error: logError } = await supabase
+    .from('activity_logs')
+    .insert(logRows.map((row) => ({ ...row, level: row.level || 'I' })))
   if (logError) console.error('操作ログの書き込みに失敗:', logError.message)
 
   // 8) 新規タスクの通知（まとめて1通）。記録をすべて書き終えたあとなので、ここで上限に
