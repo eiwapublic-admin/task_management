@@ -6,6 +6,7 @@ import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
 import { fetchEquipmentSignatureObjectUrl } from '../lib/equipment'
 import { getReportPdfPreviewUrl } from '../lib/reports'
+import { createPrintablePdf } from '../lib/printablePdf'
 
 // 修理伝票PDF出力（2026-08-26）。備品：年月順表示の月グループから「テナント設置分」の
 // 入出庫明細だけを渡すと、旧FileMaker帳票を模したPDF（A4縦・1枚に2件）を作る。
@@ -65,7 +66,7 @@ export default function useEquipmentSlipPdfExport() {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
         const sheets = sheetsRef.current.querySelectorAll('.equip-slip-sheet')
-        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+        const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
         for (const [i, sheet] of [...sheets].entries()) {
           const canvas = await html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff' })
           if (i > 0) pdf.addPage()
@@ -77,7 +78,7 @@ export default function useEquipmentSlipPdfExport() {
         // iOSのstandalone表示でのdownload属性無視対策として、アプリ内プレビュー
         // （<iframe>ナビゲーション方式）で開く（自主検査表PDFと同じ。
         // プロジェクトスキル print-and-pdf-download Gotcha 8）
-        const previewUrl = await getReportPdfPreviewUrl(pdfBlob, filename, 'equipment')
+        const previewUrl = await getReportPdfPreviewUrl(pdf.printBlob(), filename, 'equipment')
         setPreview({ filename, url: previewUrl, blob: pdfBlob })
       } finally {
         document.body.classList.remove('pdf-capture-mode')

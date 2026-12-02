@@ -7,6 +7,7 @@
 import { buildMonthRows } from './meterMonth'
 import { BILMEN_BUILDING_NAME } from './bilmen'
 import { escapeXml as esc } from './xlsxWrite'
+import { createPrintablePdf } from './printablePdf'
 
 export const GAS_WATER_KINDS = ['ガス', '水道']
 const STYLE_URL = '/print/meter-gas.css'
@@ -121,7 +122,7 @@ export async function buildGasSlipPdfFile(month, slips) {
     }
     await (doc.fonts?.ready ?? Promise.resolve())
     const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+    const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
     const pages = [...doc.querySelectorAll('.page')]
     for (let i = 0; i < pages.length; i++) {
       const canvas = await html2canvas(pages[i], { scale: 2.5, backgroundColor: '#ffffff', windowWidth: pages[i].scrollWidth })
@@ -130,7 +131,7 @@ export async function buildGasSlipPdfFile(month, slips) {
       pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST')
     }
     pdf.setProperties({ title })
-    return { blob: pdf.output('blob'), filename: `${title}.pdf`, pages: pages.length }
+    return { blob: pdf.output('blob'), printBlob: pdf.printBlob(), filename: `${title}.pdf`, pages: pages.length }
   } finally {
     frame.remove()
   }

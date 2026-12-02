@@ -60,7 +60,7 @@ export default function MeterGas() {
     setError('')
     try {
       const file = await buildGasSlipPdfFile(month, slips)
-      const url = await getReportPdfPreviewUrl(file.blob, file.filename, 'meter-gas')
+      const url = await getReportPdfPreviewUrl(file.printBlob, file.filename, 'meter-gas')
       setPreview({ ...file, url })
     } catch (err) {
       setError(err.message)

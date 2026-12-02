@@ -6,6 +6,7 @@ import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
 import { getReportPdfPreviewUrl, todayJST } from '../lib/reports'
 import { notifyTargets, BILMEN_BUILDING_NAME } from '../lib/bilmen'
+import { createPrintablePdf } from '../lib/printablePdf'
 
 // 日程表（1階掲示用）のPDF出力（docs/bilmen-plan.md 8-1）。
 // 構成は自主検査表・残留塩素等検査のPDF出力（useInspectionPdfExport.jsx 等）と同じで、
@@ -42,12 +43,12 @@ export default function useBilmenSchedulePdfExport() {
         if (!sheet) throw new Error('シートの準備に失敗しました')
 
         const canvas = await html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff' })
-        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+        const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
         pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST')
 
         const filename = `日程表_${month}.pdf`
         const pdfBlob = pdf.output('blob')
-        const previewUrl = await getReportPdfPreviewUrl(pdfBlob, filename, 'bilmen-schedule')
+        const previewUrl = await getReportPdfPreviewUrl(pdf.printBlob(), filename, 'bilmen-schedule')
         setPreview({ filename, url: previewUrl, blob: pdfBlob })
       } finally {
         document.body.classList.remove('pdf-capture-mode')

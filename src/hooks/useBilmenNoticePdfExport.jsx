@@ -7,6 +7,7 @@ import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
 import { getReportPdfPreviewUrl, todayJST } from '../lib/reports'
 import { notifyTargets, BILMEN_BUILDING_NAME, DEFAULT_NOTICE_LAYOUT } from '../lib/bilmen'
+import { createPrintablePdf } from '../lib/printablePdf'
 
 // 作業予定連絡票（EV掲示・投函・メール添付用）のPDF出力（docs/bilmen-plan.md 8-2）。
 // 件数が多い月は複数ページに分割する（会議室予約表のフックと同じ、画面外シートを
@@ -162,7 +163,7 @@ export default function useBilmenNoticePdfExport() {
       const sheets = sheetsRef.current.querySelectorAll(sel.sheet)
       if (sheets.length === 0) throw new Error('シートの準備に失敗しました')
 
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+      const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
       for (const [i, sheet] of [...sheets].entries()) {
         const canvas = await html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff' })
         if (i > 0) pdf.addPage()
@@ -170,7 +171,7 @@ export default function useBilmenNoticePdfExport() {
       }
 
       const filename = `作業予定連絡票_${month}.pdf`
-      return { blob: pdf.output('blob'), filename }
+      return { blob: pdf.output('blob'), printBlob: pdf.printBlob(), filename }
     } catch (err) {
       setError(`PDFの作成に失敗しました（${err instanceof Error ? err.message : String(err)}）`)
       return null
@@ -186,7 +187,7 @@ export default function useBilmenNoticePdfExport() {
     const built = await build(...args)
     if (!built) return
     try {
-      const previewUrl = await getReportPdfPreviewUrl(built.blob, built.filename, 'bilmen-notice')
+      const previewUrl = await getReportPdfPreviewUrl(built.printBlob, built.filename, 'bilmen-notice')
       setPreview({ filename: built.filename, url: previewUrl, blob: built.blob })
     } catch (err) {
       setError(`PDFの作成に失敗しました（${err instanceof Error ? err.message : String(err)}）`)
