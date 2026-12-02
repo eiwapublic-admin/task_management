@@ -27,7 +27,10 @@ body.pdf-capture-mode .att-sheet {
   box-sizing: border-box;
 }
 
-/* ---------- 見出し（0〜24.4mm） ---------- */
+/* ---------- 見出し（0〜24.4mm） ----------
+   画面のプレビューからブラウザで直接プリントすると、プリンターの余白で用紙の上端から約 8mm が
+   切れる（2026-12-02 報告。有休付与日数の行が消え、「出勤簿」の頭も欠けた）。
+   見出しの字はすべて上端から 10mm 以上下に置く。 */
 .att-head {
   position: absolute;
   inset: 0 0 auto 0;
@@ -39,13 +42,13 @@ body.pdf-capture-mode .att-sheet {
 .att-month,
 .att-name {
   position: absolute;
-  top: 9.2mm;
+  top: 11mm;
   white-space: nowrap;
 }
 
 .att-title {
   left: 11mm;
-  top: 8.4mm;
+  top: 10.2mm;
   font-size: 17pt;
   font-weight: 700;
   color: #644600;
@@ -72,7 +75,7 @@ body.pdf-capture-mode .att-sheet {
 
 .att-leave {
   position: absolute;
-  top: 6.6mm;
+  top: 10mm;
   left: 112mm;
   width: 75mm;
   font-size: 8.5pt;
@@ -82,7 +85,7 @@ body.pdf-capture-mode .att-sheet {
 .att-leave > div {
   display: flex;
   align-items: baseline;
-  height: 3.9mm;
+  height: 3.5mm;
 }
 
 .att-leave-label {
