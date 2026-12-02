@@ -11,6 +11,7 @@ import AlertBanner from '../components/AlertBanner.jsx'
 import useAttendanceSheetPdf from '../components/useAttendanceSheetPdf.jsx'
 import HelpTip from '../components/HelpTip.jsx'
 import TabIcon from '../components/TabIcons.jsx'
+import { transportTotal } from '../lib/fare.js'
 
 // 出退勤の入力方法（スタッフ一覧と同じ表記）
 const METHOD_SHORT = { qr: 'QR', self: '本人', proxy: '管理者' }
@@ -82,10 +83,10 @@ export default function Monthly() {
     return (data.staff || []).map((st) => {
       const r = by[st.id] || { days: new Set(), minutes: 0, manual: 0, due: new Set(), open: new Set(), diff: 0 }
       const due = r.due.size
-      return { ...st, days: r.days.size, minutes: r.minutes, manual: r.manual, due, entered: due - r.open.size, diff: r.diff }
+      return { ...st, days: r.days.size, minutes: r.minutes, manual: r.manual, due, entered: due - r.open.size, diff: r.diff, fare: transportTotal(data.days?.[st.id]) }
     })
   }, [data])
-  const total = rows.reduce((a, r) => ({ days: a.days + r.days, minutes: a.minutes + r.minutes }), { days: 0, minutes: 0 })
+  const total = rows.reduce((a, r) => ({ days: a.days + r.days, minutes: a.minutes + r.minutes, fare: a.fare + r.fare }), { days: 0, minutes: 0, fare: 0 })
   // 月が終わったのに予実差異が 0 でなければ赤の太字（2026-11-25 依頼元の要望）
   const monthOver = month < todayJst().slice(0, 7)
   const missing = rows.filter((r) => r.days === 0 && r.status === 'active').length
@@ -152,6 +153,7 @@ export default function Monthly() {
                 <th className="num works-nowrap">手で変更<HelpTip text="管理者が手で追加・変更した予定の件数です。予定を作り直しても、これらの日はそのまま残ります。" /></th>
                 <th className="center">実績入力</th>
                 <th className="num works-nowrap">予実差異<HelpTip text="実績の時間から予定の時間を引いた合計です（時間）。予定より少なければマイナス。今日より前で出勤・退勤がそろっていない日は 0 時間として数えます。月が終わっても 0 でなければ赤の太字になります。" /></th>
+                <th className="num works-nowrap">交通費計<HelpTip text="日ごとに入力した交通費の合計（円）です。入力はスタッフ別の「交通費の入力」か、日の詳細で行います。" /></th>
                 <th className="center works-nowrap">要確認<HelpTip text="この月の、まだ確認していない要確認（遅刻・早退・打刻漏れ・位置の不一致など）の件数です。月締めの前に「要確認」画面で確認してください。" /></th>
                 <th className="center works-nowrap">出退勤の入力</th>
                 <th />
@@ -170,6 +172,7 @@ export default function Monthly() {
                     {r.due ? <span className={r.entered < r.due ? 'works-none' : ''}>{r.entered}/{r.due}日</span> : <span className="works-muted">—</span>}
                   </td>
                   <td className={`num works-nowrap ${monthOver && r.diff ? 'works-diff' : ''}`}>{r.days ? diffLabel(r.diff) : ''}</td>
+                  <td className="num">{r.fare ? r.fare.toLocaleString('ja-JP') : ''}</td>
                   <td className="center">{alertBy[r.id] ? <span className="works-none">{alertBy[r.id]}件</span> : ''}</td>
                   <td className="center works-nowrap">{METHOD_SHORT[r.punch_method || 'qr']}</td>
                   <td onClick={(e) => e.stopPropagation()}>
@@ -190,7 +193,9 @@ export default function Monthly() {
                 <th className="works-key">合計（{rows.length}名）</th>
                 <th className="num">{total.days}日</th>
                 <th className="num">{(total.minutes / 60).toFixed(2)}</th>
-                <th colSpan={6} />
+                <th colSpan={3} />
+                <th className="num">{total.fare ? total.fare.toLocaleString('ja-JP') : ''}</th>
+                <th colSpan={3} />
               </tr>
             </tfoot>
           </table>

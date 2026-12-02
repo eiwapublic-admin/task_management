@@ -15,6 +15,8 @@ import StaffLeavePanel from '../components/StaffLeavePanel.jsx'
 import useAttendanceSheetPdf from '../components/useAttendanceSheetPdf.jsx'
 import TabIcon from '../components/TabIcons.jsx'
 import TimeInput from '../../components/TimeInput.jsx'
+import TransportMonth from '../components/TransportMonth.jsx'
+import { transportTotal } from '../lib/fare.js'
 
 const METHOD_LABEL = { qr: 'QR', self: '本人が入力', proxy: '管理者が代理入力' }
 
@@ -39,6 +41,7 @@ export default function Calendar() {
   const [leaveForm, setLeaveForm] = useState(null)
   const [leaveSummary, setLeaveSummary] = useState(null)
   const [leaveVersion, setLeaveVersion] = useState(0)
+  const [fareOpen, setFareOpen] = useState(false)
   const sheetPdf = useAttendanceSheetPdf()
 
   const load = useCallback(() => {
@@ -145,6 +148,9 @@ export default function Calendar() {
           <div className="works-row-actions">
             {isAdmin && current && <span className="works-muted">入力方法: {METHOD_LABEL[current.punch_method || 'qr']}</span>}
             <button type="button" className="btn-plain" disabled={busy} onClick={fillMonth}>この月の実績を予定通りに入力</button>
+            {isAdmin && current && data && (
+              <button type="button" className="btn-plain" onClick={() => setFareOpen(true)}>交通費の入力</button>
+            )}
           </div>
         )}
       </div>
@@ -153,7 +159,7 @@ export default function Calendar() {
       {!isAdmin && !me?.staff && <p className="works-muted">スタッフ情報が紐づいていません。管理者にお問い合わせください。</p>}
       {data && staffId === 'all' && <AllTable data={data} month={month} onPick={(id) => setStaffId(id)} />}
       {data && staffId !== 'all' && staffId && (
-        <MonthGrid data={data} month={month} alerts={alerts} onDay={(d) => setDay(d)} />
+        <MonthGrid data={data} month={month} alerts={alerts} days={data.days?.[staffId] || {}} onDay={(d) => setDay(d)} />
       )}
       {isAdmin && current && <StaffLeavePanel staff={current} version={leaveVersion} onLoaded={setLeaveSummary} />}
       {day && (
@@ -178,6 +184,7 @@ export default function Calendar() {
         />
       )}
       {result && <ResultModal result={result} onClose={() => setResult(null)} />}
+      {fareOpen && current && data && <TransportMonth month={month} staff={current} data={data} onClose={() => setFareOpen(false)} onSaved={load} />}
       {sheetPdf.ui}
       {leaveForm && current && (
         <LeaveRequestForm
@@ -211,7 +218,7 @@ function dayClass(date, data) {
   return ''
 }
 
-function MonthGrid({ data, month, alerts = {}, onDay }) {
+function MonthGrid({ data, month, alerts = {}, days: fares = {}, onDay }) {
   const days = useDays(month)
   const today = todayJst()
   const byDate = useMemo(() => {
@@ -226,6 +233,7 @@ function MonthGrid({ data, month, alerts = {}, onDay }) {
     <>
       <div className="works-cal-summary">
         予定 <strong>{workDays}</strong> 日・<strong>{hoursLabel(total)}</strong> 時間
+        {transportTotal(fares) > 0 && <>　交通費計 <strong>{transportTotal(fares).toLocaleString('ja-JP')}</strong> 円</>}
       </div>
       <div className="works-cal">
         {WEEKDAYS.map((w, i) => (
@@ -256,6 +264,7 @@ function MonthGrid({ data, month, alerts = {}, onDay }) {
                 )}
               </span>
             ))}
+            {fares[d]?.transport_fee != null && <span className="works-cal-fare">交通費 {fares[d].transport_fee.toLocaleString('ja-JP')}円</span>}
           </button>
         ))}
       </div>
@@ -458,9 +467,55 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
           </ModalFoot>
         </>
       )}
+      {staffId && staffId !== 'all' && !edit && <DayFare date={date} staffId={staffId} value={data.days?.[staffId]?.[date]} editable={editable} onSaved={onSaved} />}
       {staffId && staffId !== 'all' && !edit && <PunchLog date={date} staffId={staffId} editable={editable} version={logVersion} />}
       {error && <div className="works-error">{error}</div>}
     </Modal>
+  )
+}
+
+// その日の交通費（2026-12-02）。管理者は金額と補足を入れて、そばの「保存」で保存する（欄に対するボタンなので欄のそば）
+function DayFare({ date, staffId, value, editable, onSaved }) {
+  const [fee, setFee] = useState(value?.transport_fee ?? '')
+  const [note, setNote] = useState(value?.transport_note || '')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+  if (!editable) {
+    if (value?.transport_fee == null && !value?.transport_note) return null
+    return (
+      <div className="works-punchlog">
+        <strong>交通費</strong> {value.transport_fee != null ? `${value.transport_fee.toLocaleString('ja-JP')}円` : ''}
+        {value.transport_note && <span className="works-muted">　{value.transport_note}</span>}
+      </div>
+    )
+  }
+  const dirty = String(fee) !== String(value?.transport_fee ?? '') || note !== (value?.transport_note || '')
+  const save = async () => {
+    setBusy(true)
+    setError('')
+    setMsg('')
+    try {
+      await api('/api/works/days', { method: 'PUT', body: { staff_id: staffId, work_date: date, transport_fee: fee, transport_note: note } })
+      setMsg('保存しました')
+      onSaved()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="works-punchlog">
+      <strong>交通費</strong>
+      <div className="works-row-actions" style={{ margin: '4px 0 0' }}>
+        <input className="ui-input works-fare-input" inputMode="numeric" placeholder="円" value={fee} onChange={(e) => setFee(e.target.value)} aria-label="交通費（円）" />
+        <input className="ui-input" style={{ flex: '1 1 10em', minWidth: 0 }} placeholder="交通機関などの補足" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} aria-label="交通機関などの補足" />
+        <button type="button" className="btn-plain" disabled={busy || !dirty} onClick={save}>{busy ? '保存中…' : '交通費を保存'}</button>
+        {msg && !dirty && <span className="works-muted">{msg}</span>}
+      </div>
+      {error && <div className="works-error">{error}</div>}
+    </div>
   )
 }
 

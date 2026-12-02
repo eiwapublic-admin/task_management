@@ -1,0 +1,78 @@
+// 日別の交通費（2026-12-02 依頼元の要望「給与入力時に日別に交通費を入力できるように」）
+//
+//   PUT /api/works/days { staff_id, work_date, transport_fee, transport_note } … 1 人 1 日の交通費を保存（管理者）
+//                       { staff_id, items: [...] }                         … 1 人の月の一括保存（管理者）
+//       金額・補足とも空なら行を消す
+//   読み出しは GET /api/works/shifts（days）と出勤簿 /api/works/attendance-sheet（sheets[].days）に含める
+import { json } from '../http.js'
+import { getAdminClient } from '../supabase-admin.js'
+import { requireWorks } from './auth.js'
+import { log } from './masters.js'
+import { monthRange } from './time.js'
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+// 月の日別データ { [staff_id]: { [work_date]: { transport_fee, transport_note } } }
+//   テーブルがまだ無い（SQL 未適用）ときは空で返し、予定・出勤簿の表示は止めない
+export async function loadMonthDays(supabase, month, staffIds = null) {
+  const { from, to } = monthRange(month)
+  let q = supabase.from('works_days').select('staff_id, work_date, transport_fee, transport_note').gte('work_date', from).lte('work_date', to)
+  if (staffIds) q = q.in('staff_id', staffIds)
+  const { data, error } = await q
+  if (error) {
+    console.error('works_days 読み込み失敗:', error.message)
+    return {}
+  }
+  const m = {}
+  for (const r of data || []) (m[r.staff_id] ||= {})[r.work_date] = { transport_fee: r.transport_fee, transport_note: r.transport_note || '' }
+  return m
+}
+
+function parseFee(v) {
+  const raw = String(v ?? '').replace(/[,，円¥￥\s]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+  if (raw === '') return { fee: null }
+  if (!/^\d+$/.test(raw) || Number(raw) > 1000000) return { error: '交通費は 0〜1,000,000 の整数（円）で入力してください' }
+  return { fee: Number(raw) }
+}
+
+//   body: { staff_id, work_date, transport_fee, transport_note } または { staff_id, items: [{ work_date, transport_fee, transport_note }, …] }（月の一括入力）
+export async function handleDays(req) {
+  const { ctx, error } = await requireWorks(req, { admin: true })
+  if (error) return error
+  if (req.method !== 'PUT') return json({ error: 'Method Not Allowed' }, 405)
+  const b = await req.json().catch(() => ({}))
+  if (!UUID_RE.test(String(b.staff_id || ''))) return json({ error: 'スタッフが正しくありません' }, 400)
+  const list = Array.isArray(b.items) ? b.items : [b]
+  if (!list.length || list.length > 31) return json({ error: '保存する日がありません' }, 400)
+  const upserts = []
+  const deletes = []
+  for (const it of list) {
+    if (!DATE_RE.test(String(it.work_date || ''))) return json({ error: '日付が正しくありません' }, 400)
+    const { fee, error: fe } = parseFee(it.transport_fee)
+    if (fe) return json({ error: `${it.work_date}: ${fe}` }, 400)
+    const note = String(it.transport_note || '').trim().slice(0, 200)
+    if (fee == null && !note) deletes.push(it.work_date)
+    else upserts.push({ staff_id: b.staff_id, work_date: it.work_date, transport_fee: fee, transport_note: note || null, updated_by: ctx.user.id, updated_at: new Date().toISOString() })
+  }
+  const supabase = getAdminClient()
+  const { data: staff } = await supabase.from('works_staff').select('code, name').eq('id', b.staff_id).maybeSingle()
+  if (!staff) return json({ error: 'スタッフが見つかりません' }, 404)
+
+  if (deletes.length) {
+    const { error: e } = await supabase.from('works_days').delete().eq('staff_id', b.staff_id).in('work_date', deletes)
+    if (e) throw e
+  }
+  let items = []
+  if (upserts.length) {
+    const { data, error: e } = await supabase
+      .from('works_days')
+      .upsert(upserts, { onConflict: 'staff_id,work_date' })
+      .select('staff_id, work_date, transport_fee, transport_note')
+    if (e) throw e
+    items = (data || []).map((r) => ({ ...r, transport_note: r.transport_note || '' }))
+  }
+  const what = list.length === 1 ? `${list[0].work_date} ${upserts[0] ? `${upserts[0].transport_fee ?? ''}円 ${upserts[0].transport_note || ''}` : '（削除）'}` : `${list.length}日分`
+  await log(supabase, ctx, `交通費を保存: ${staff.code} ${staff.name} ${what}`)
+  return json({ items })
+}

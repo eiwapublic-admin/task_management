@@ -15,6 +15,7 @@ import { signJwt, verifyJwt } from '../jwt.js'
 import { requireWorks } from './auth.js'
 import { leaveSummary, loadLeaves, split } from './leave.js'
 import { loadMonthShifts } from './plans.js'
+import { loadMonthDays } from './days.js'
 import { monthRange } from './time.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -44,9 +45,10 @@ export async function handleAttendanceSheet(req) {
   }
 
   const ids = staffList.map((s) => s.id)
-  const [{ items, holidays, companyHolidays }, leaveRows] = await Promise.all([
+  const [{ items, holidays, companyHolidays }, leaveRows, days] = await Promise.all([
     loadMonthShifts(supabase, month, { staffIds: ids }),
     loadLeaves(supabase, ids.length === 1 ? ids[0] : null),
+    loadMonthDays(supabase, month, ids),
   ])
   const leavesBy = split(leaveRows)
   const sheets = staffList.map((s) => {
@@ -54,6 +56,8 @@ export async function handleAttendanceSheet(req) {
     return {
       staff: { id: s.id, code: s.code, name: s.name, punch_method: s.punch_method },
       shifts: items.filter((x) => x.staff_id === s.id),
+      // 日別の交通費 { [日付]: { transport_fee, transport_note } }
+      days: days[s.id] || {},
       // 有休の内訳はその月の末日時点（現行の出勤簿と同じく、月の分を「内 当月」に出す）
       leave: leaveSummary(s, paid, special, to),
       paid_days: paid.filter((d) => d >= from && d <= to),
