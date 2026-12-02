@@ -5,6 +5,7 @@ import AttachmentPreview from '../components/AttachmentPreview'
 import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
 import { fetchChlorineTests, getReportPdfPreviewUrl } from '../lib/reports'
+import { createPrintablePdf } from '../lib/printablePdf'
 
 // 残留塩素等検査実施記録表（年・測定施設ごと）のPDF出力（2026-08-10）。
 // 作りは自主検査表の useInspectionPdfExport と同じで、画面外に組んだ紙様式のシートを
@@ -60,7 +61,7 @@ export default function useChlorinePdfExport() {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
         const sheets = sheetsRef.current.querySelectorAll('.chl-sheet')
-        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+        const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
         for (const [i, sheet] of [...sheets].entries()) {
           const canvas = await html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff' })
           if (i > 0) pdf.addPage()
@@ -74,7 +75,7 @@ export default function useChlorinePdfExport() {
         // 画面が真っ白になるため、実URLへの<iframe>ナビゲーションでアプリ内に表示する
         // （プロジェクトスキル print-and-pdf-download Gotcha 8。自主検査表PDFと同じ方式）
         const pdfBlob = pdf.output('blob')
-        const previewUrl = await getReportPdfPreviewUrl(pdfBlob, filename, 'chlorine')
+        const previewUrl = await getReportPdfPreviewUrl(pdf.printBlob(), filename, 'chlorine')
         setPreview({ filename, url: previewUrl, blob: pdfBlob })
       } finally {
         // ここを外し忘れるとシートが画面外に出たままになるため必ず finally で戻す

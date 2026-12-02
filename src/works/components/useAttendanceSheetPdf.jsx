@@ -4,6 +4,7 @@ import AttendanceSheet from './AttendanceSheet.jsx'
 import AttachmentPreview from '../../components/AttachmentPreview.jsx'
 import PdfPreviewActions from '../../components/PdfPreviewActions.jsx'
 import PdfBusyOverlay from '../../components/PdfBusyOverlay.jsx'
+import { createPrintablePdf } from '../../lib/printablePdf.js'
 import { api, getToken } from '../lib/api.js'
 
 // 出勤簿 PDF の出力（2026-11-24。タスク管理の帳票 useWasteSheetPdfExport と同じ流れ）
@@ -26,16 +27,6 @@ function sheetFilename(month, sheets) {
   if (sheets.length === 1) return `出勤簿_${ym}_${sheets[0].staff.code}_${sheets[0].staff.name.replace(/\s+/g, '')}.pdf`
   return `出勤簿_${ym}_代理入力_${sheets.length}名.pdf`
 }
-
-// Safari でプレビューの「プリント」（PDF をブラウザで直接印刷）を使うと、ページ全体が上へ約 8mm ずれて
-// 印刷され、上の余白がダウンロードした PDF を印刷したときより狭くなる（2026-12-02 報告。用紙 A4・100% でも起きる）。
-// PDF の印刷位置はブラウザ任せで指定できないので、Safari のときだけプレビュー（＝プリントする PDF）は
-// ページの中身を 8mm 下げて作る。ダウンロード・共有する PDF はずらさない。帳票の下の余白は約 19mm あるので
-// 下端が 8mm 切れても困らない。
-// 経緯: PDF をやめて画像を HTML で印刷する方法（隠した iframe・ページ自体）も試したが、Safari では
-//   ずれが 3〜16mm と一定せず悪化したので戻した（PR #206〜#208）。
-const SAFARI_PRINT_OFFSET_MM = 8
-const isSafari = () => /safari/i.test(navigator.userAgent) && !/chrome|chromium|crios|fxios|edg|android/i.test(navigator.userAgent)
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
@@ -62,23 +53,17 @@ export default function useAttendanceSheetPdf() {
         await nextFrame()
         const pages = sheetRef.current ? [...sheetRef.current.querySelectorAll('.att-sheet')] : []
         if (pages.length !== d.sheets.length) throw new Error('シートの準備に失敗しました')
-        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
-        const printPdf = isSafari() ? new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }) : null
+        // Safari の「プリント」で上へずれるのを補正したプレビュー用 PDF も一緒に作る（lib/printablePdf.js）
+        const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
         for (let i = 0; i < pages.length; i++) {
           // 人数が多いとファイルが大きくなるので JPEG にする（保存先の上限 10MB）
           const canvas = await html2canvas(pages[i], { scale: 2.5, backgroundColor: '#ffffff' })
-          const jpeg = canvas.toDataURL('image/jpeg', 0.9)
           if (i > 0) pdf.addPage()
-          pdf.addImage(jpeg, 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
-          if (printPdf) {
-            if (i > 0) printPdf.addPage()
-            printPdf.addImage(jpeg, 'JPEG', 0, SAFARI_PRINT_OFFSET_MM, 210, 297, undefined, 'FAST')
-          }
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
         }
         const filename = sheetFilename(month, d.sheets)
         const blob = pdf.output('blob')
-        const previewBlob = printPdf ? printPdf.output('blob') : blob
-        setPreview({ filename, blob, url: await createPreviewUrl(previewBlob, filename) })
+        setPreview({ filename, blob, url: await createPreviewUrl(pdf.printBlob(), filename) })
       } finally {
         document.body.classList.remove('pdf-capture-mode')
       }

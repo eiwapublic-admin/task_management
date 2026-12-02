@@ -4,6 +4,7 @@ import InspectionSheet from '../components/InspectionSheet'
 import AttachmentPreview from '../components/AttachmentPreview'
 import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
+import { createPrintablePdf } from '../lib/printablePdf'
 import {
   fetchInspections,
   fetchClosedDays,
@@ -75,7 +76,7 @@ export default function useInspectionPdfExport(month, building) {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
         const sheets = sheetsRef.current.querySelectorAll('.ins-sheet')
-        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+        const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
         for (const [i, sheet] of [...sheets].entries()) {
           const canvas = await html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff' })
           if (i > 0) pdf.addPage()
@@ -95,7 +96,7 @@ export default function useInspectionPdfExport(month, building) {
         // アプリ内にプレビュー表示し、×で閉じても画面遷移が無いので復帰できるようにする
         // （プロジェクトスキル print-and-pdf-download Gotcha 8）。
         const pdfBlob = pdf.output('blob')
-        const previewUrl = await getReportPdfPreviewUrl(pdfBlob, filename, 'inspection')
+        const previewUrl = await getReportPdfPreviewUrl(pdf.printBlob(), filename, 'inspection')
         setPreview({ filename, url: previewUrl, blob: pdfBlob })
       } finally {
         // ここを外し忘れるとシートが画面外に出たままになるため必ず finally で戻す
