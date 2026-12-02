@@ -8,7 +8,7 @@ import useMeterPhotoPdfExport from '../hooks/useMeterPhotoPdfExport'
 import { defaultMeterMonth, fetchMeterMonth, floorLabel, meterMonthLabel, saveMeterReading } from '../lib/meter'
 import { buildMonthRows, formatRatio, formatTaken, formatValue, jstDateTime, monthProgress } from '../lib/meterMonth'
 import { isMoveInFreeMonth, readingUsage, shiftMonth } from '../lib/meterOutput'
-import { ratioToSpeech, speakValue, speechSupported } from '../lib/speech'
+import { addedChars, ratioToSpeech, speakTyped, speakValue, speechSupported } from '../lib/speech'
 import { toHalfWidthInput } from '../lib/halfWidthInput'
 import './Dashboard.css'
 import './Meter.css'
@@ -280,6 +280,9 @@ const toNum = (v) => {
   return Number.isFinite(n) ? n : NaN
 }
 
+// 「1文字ずつ読み上げる」の設定（この端末のブラウザに覚える。既定はオン）
+const SPEAK_EACH_KEY = 'meter.speakEachKey'
+
 // 値の入力（1メータ分）。左に写真、右に当月値など。Enter で保存→読み上げ→次のメータへ
 function MeterEntry({ month, row, position, prevRow, nextRow, onSaved, onGo }) {
   const { meter, reading, prevReading } = row
@@ -323,6 +326,21 @@ function MeterEntry({ month, row, position, prevRow, nextRow, onSaved, onGo }) {
   })
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+
+  // 当月値の欄: キーを押すたびに打った文字を読み上げる（2026-12-02 依頼。画面の「1文字ずつ読み上げる」で切り替え）
+  const [speakEachKey, setSpeakEachKey] = useState(() => localStorage.getItem(SPEAK_EACH_KEY) !== '0')
+  const toggleSpeakEachKey = (e) => {
+    setSpeakEachKey(e.target.checked)
+    localStorage.setItem(SPEAK_EACH_KEY, e.target.checked ? '1' : '0')
+  }
+  const setValue = (key) => (e) => {
+    const next = e.target.value
+    if (speakEachKey) {
+      const added = addedChars(form[key], next)
+      if (added) speakTyped(added)
+    }
+    setForm((f) => ({ ...f, [key]: next }))
+  }
 
   // 入力中の値で前月値・使用量を計算し直す（移行した月で値を変えたら FileMaker の保存値は使わない）
   const preview = useMemo(() => {
@@ -437,7 +455,7 @@ function MeterEntry({ month, row, position, prevRow, nextRow, onSaved, onGo }) {
                 inputMode="decimal"
                 autoComplete="off"
                 value={form.value}
-                onChange={set('value')}
+                onChange={setValue('value')}
                 {...valueFocusProps('value')}
               />
             </label>
@@ -449,12 +467,18 @@ function MeterEntry({ month, row, position, prevRow, nextRow, onSaved, onGo }) {
                   inputMode="decimal"
                   autoComplete="off"
                   value={form.value2}
-                  onChange={set('value2')}
+                  onChange={setValue('value2')}
                   {...valueFocusProps('value2')}
                 />
               </label>
             )}
           </div>
+          {speechSupported() && (
+            <label className="meter-check meter-speak-each">
+              <input type="checkbox" checked={speakEachKey} onChange={toggleSpeakEachKey} />
+              打つたびに1文字ずつ読み上げる
+            </label>
+          )}
           <dl className="meter-entry-figures">
             <div>
               <dt>前月値</dt>
