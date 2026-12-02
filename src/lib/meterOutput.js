@@ -57,7 +57,7 @@ export const METER_OUTPUT_COLUMNS = [
   'A20_テナントマスタ::c_入居月度',
   '請求先合算_メーター値',
   '請求先合算_空調外調_合計',
-  'A20_検針記録データ::検針時刻',
+  'A20_検針記録データ::検針時刻', // METER_TIME_COLUMN
   'A00_MainControl::g_外調データ係数',
 ]
 
@@ -324,11 +324,16 @@ export function excelSerial(cell) {
   return null
 }
 
+// 検針時刻の列。写真ファイルの時刻の違いでどうしても FileMaker と揃わないことがあるので、突き合わせで外せるようにする
+export const METER_TIME_COLUMN = 'A20_検針記録データ::検針時刻'
+
 /**
  * 組み立てた出力と、xlsx の先頭シート（xlsxRead.js の readFirstSheetRows の結果）を全セル比べる。
+ * ignoreColumns に入れた列（列名）は比べない（セル数にも数えない）。
  * @returns {{ cells: number, problems: { row: number, col: number, column: string, meterNo: string, expected: any, actual: any }[] }}
  */
-export function compareMeterOutput(output, sheetRows) {
+export function compareMeterOutput(output, sheetRows, { ignoreColumns = [] } = {}) {
+  const ignored = new Set(ignoreColumns)
   const [head = [], ...rows] = sheetRows
   const problems = []
   METER_OUTPUT_COLUMNS.forEach((name, c) => {
@@ -347,6 +352,7 @@ export function compareMeterOutput(output, sheetRows) {
     const e = rows[i] || []
     const o = output.rows[i] || []
     for (let c = 0; c < METER_OUTPUT_COLUMNS.length; c++) {
+      if (ignored.has(METER_OUTPUT_COLUMNS[c])) continue
       cells++
       const actual = excelSerial(o[c] ?? null)
       const expected = e[c] ?? null
