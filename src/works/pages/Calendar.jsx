@@ -122,7 +122,6 @@ export default function Calendar() {
   return (
     <>
       <div className="works-sticky">
-        <h1 className="works-title">{isAdmin ? 'スタッフ別' : 'カレンダー'}</h1>
         <div className="works-row-actions">
           <button type="button" className="works-arrow" onClick={() => setMonth(addMonths(month, -1))} aria-label="前の月">‹</button>
           <strong className="works-month">{monthLabel(month)}</strong>

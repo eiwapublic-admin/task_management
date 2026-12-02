@@ -4,6 +4,7 @@ import Modal from '../components/Modal.jsx'
 import { useList } from '../components/useList.js'
 import { api } from '../lib/api.js'
 import KeyCell from '../components/KeyCell.jsx'
+import AddButton from '../components/AddButton.jsx'
 
 // QR の作成（ZXing）は発行のときだけ読み込む
 const QrSheet = lazy(() => import('../components/QrSheet.jsx'))
@@ -29,13 +30,9 @@ export default function Sites() {
   }
   return (
     <>
-      <div className="works-sticky">
-        <h1 className="works-title">現場</h1>
-        <div className="works-row-actions">
-          <button type="button" className="btn-primary works-btn-accent" onClick={() => setEdit({ code: '', name: '', detail: '', address: '', lat: '', lng: '', radius_m: 300, active: true })}>
-            ＋ 新しい現場
-          </button>
-        </div>
+      <div className="works-sticky works-head">
+        <div className="works-row-actions" />
+        <AddButton label="新しい現場" onClick={() => setEdit({ code: '', name: '', detail: '', address: '', lat: '', lng: '', radius_m: 300, active: true })} />
       </div>
       {error && <p className="works-error">{error}</p>}
       {qrError && <p className="works-error">{qrError}</p>}

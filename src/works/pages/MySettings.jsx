@@ -10,7 +10,6 @@ export default function MySettings() {
   const user = getUser()
   return (
     <>
-      <h1 className="works-title">設定</h1>
       <div className="ui-card">
         <div className="ui-card-title">アカウント</div>
         <div>{user?.staff ? `${user.staff.code} ${user.staff.name}` : user?.display_name}</div>

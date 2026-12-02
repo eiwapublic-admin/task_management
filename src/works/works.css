@@ -213,6 +213,60 @@
   background: var(--works-accent-deep);
 }
 
+/* 画面の上部: 左に操作の行、右上に［＋］（新規追加）。画面タイトルは置かない
+   （メニューの反転で今いる画面がわかるため。2026-12-03 依頼元の要望） */
+.works-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.works-head > .works-row-actions {
+  flex: 1;
+  min-width: 0;
+}
+.works-add-btn {
+  margin-left: auto;
+  margin-bottom: 12px;
+  background: var(--works-accent);
+  border-color: var(--works-accent);
+  color: var(--works-accent-ink);
+}
+.works-add-btn:hover:not(:disabled) {
+  background: var(--works-accent-deep);
+  border-color: var(--works-accent-deep);
+}
+.works-add-btn.is-inline {
+  margin-left: 0;
+  margin-bottom: 0;
+}
+
+/* 設定: 項目ごとの即時保存の状態（カード見出しの右） */
+.works-card-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.works-save-state {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.works-save-state.is-ok { color: var(--works-accent-deep); }
+
+/* 設定: 労務管理者（リスト選択＋ゴミ箱） */
+.works-manager-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.works-manager-row .ui-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+}
+
 .works-clickable tbody tr {
   cursor: pointer;
 }
@@ -1237,3 +1291,7 @@
 .works-fare-total { font-size: var(--fs-sm); color: var(--text-muted); }
 .works-fare-total strong { color: var(--text-strong); font-size: var(--fs-md, 1rem); }
 .works-cal-fare { display: block; color: #956900; font-size: 0.85em; }
+
+/* 設定: 休憩の行は狭い幅でもゴミ箱を同じ行に置く */
+.works-break-row { flex-wrap: nowrap; gap: 4px; }
+.works-break-row .ui-input { min-width: 0; }
