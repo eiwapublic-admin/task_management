@@ -60,7 +60,6 @@ export default function Leave() {
   return (
     <>
       <div className="works-sticky">
-        <h1 className="works-title">有給休暇の管理</h1>
         <div className="works-row-actions">
           <div className="ui-segmented">
             <button type="button" className={`ui-segmented-btn ${tab === 'list' ? 'is-active' : ''}`} onClick={() => setTab('list')}>残日数の一覧</button>

@@ -114,7 +114,6 @@ export default function Alerts() {
   return (
     <>
       <div className="works-sticky">
-        <h1 className="works-title">要確認</h1>
         <div className="works-row-actions">
           <div className="ui-segmented">
             <button type="button" className={`ui-segmented-btn ${tab === 'alerts' ? 'is-active' : ''}`} onClick={() => setTab('alerts')}>

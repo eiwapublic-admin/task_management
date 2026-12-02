@@ -6,6 +6,7 @@ import Modal, { ModalFoot } from '../components/Modal.jsx'
 import { useList } from '../components/useList.js'
 import { api, hhmm, STATUS_LABEL, WEEKDAYS } from '../lib/api.js'
 import { toHalfWidth } from '../../lib/halfWidthInput.js'
+import AddButton from '../components/AddButton.jsx'
 
 const METHOD_LABEL = { qr: 'QR（現場の QR をかざす）', self: '本人が入力', proxy: '管理者が代理入力' }
 // 一覧での短い表記
@@ -35,18 +36,15 @@ export default function Staff() {
 
   return (
     <>
-      <div className="works-sticky">
-        <h1 className="works-title">スタッフ</h1>
+      <div className="works-sticky works-head">
         <div className="works-row-actions">
-          <button type="button" className="btn-primary works-btn-accent" onClick={() => setOpen({ code: '', name: '', kana: '', dept: '', hired_on: '', status: 'active', closed_day_work: false, punch_method: 'qr', report_name: '', note: '' })}>
-            ＋ 新しいスタッフ
-          </button>
           <div className="ui-segmented">
             <button type="button" className={`ui-segmented-btn ${filter === 'current' ? 'is-active' : ''}`} onClick={() => setFilter('current')}>在籍・休職</button>
             <button type="button" className={`ui-segmented-btn ${filter === 'all' ? 'is-active' : ''}`} onClick={() => setFilter('all')}>退職者も表示</button>
           </div>
           <input className="ui-input works-search" type="search" placeholder="検索（氏名・コード・ふりがななど）" value={q} onChange={(e) => setQ(e.target.value)} aria-label="スタッフを検索" />
         </div>
+        <AddButton label="新しいスタッフ" onClick={() => setOpen({ code: '', name: '', kana: '', dept: '', hired_on: '', status: 'active', closed_day_work: false, punch_method: 'qr', report_name: '', note: '' })} />
       </div>
       {error && <p className="works-error">{error}</p>}
       <div className="ui-table-wrap works-scroll">

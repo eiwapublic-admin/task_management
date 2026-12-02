@@ -4,6 +4,7 @@ import { api, WEEKDAYS } from '../lib/api.js'
 import LeaveRequestForm from '../components/LeaveRequestForm.jsx'
 import LeaveRequestList from '../components/LeaveRequestList.jsx'
 import LeaveSheet from '../components/LeaveSheet.jsx'
+import AddButton from '../components/AddButton.jsx'
 
 const ymd = (d) => (d ? d.replaceAll('-', '/') : '')
 const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}（${WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()]}）`
@@ -28,12 +29,11 @@ export default function Vacation() {
 
   return (
     <>
-      <div className="works-sticky">
-        <h1 className="works-title">休暇</h1>
+      <div className="works-sticky works-head">
         <div className="works-row-actions">
-          <button type="button" className="btn-primary works-btn-accent" onClick={() => setForm(true)} disabled={!data}>＋ 休暇を申請する</button>
           <button type="button" className="btn-plain" onClick={() => setPrint({ request: null })} disabled={!data}>空欄の申請書を印刷</button>
         </div>
+        <AddButton label="休暇を申請する" onClick={() => setForm(true)} disabled={!data} />
       </div>
       {error && <p className="works-error">{error}</p>}
       {!data && !error && <p className="works-muted">読み込み中…</p>}
