@@ -66,3 +66,32 @@ export function speakValue(value, { skipIfSpeaking = false, suffix = '' } = {}) 
   synth.speak(u)
   return true
 }
+
+// 打った文字を1文字ずつ読み上げる（2026-12-02 依頼。検針値の入力欄で、キーを押すたびに）。
+// 前の文字の読み上げは止めずに続けて読む（速く打っても全部の文字を読む）。数字・小数点・マイナス以外は読まない
+export function speakTyped(text) {
+  if (!speechSupported()) return false
+  const body = digitsToSpeech(text)
+  if (!body) return false
+  lastBody = ''
+  const u = new SpeechSynthesisUtterance(body)
+  u.lang = 'ja-JP'
+  u.rate = 1.2
+  const voice = pickVoice()
+  if (voice) u.voice = voice
+  window.speechSynthesis.speak(u)
+  return true
+}
+
+// 値が変わったとき、新しく入った文字だけを返す（消したときは空）。全角・半角の違いは同じ文字とみなす
+// （日本語入力の数字はすぐ半角に直されるので、直されたときに同じ数字をもう一度読まないため）
+export function addedChars(before, after) {
+  const a = toHalfWidthInput(before)
+  const b = toHalfWidthInput(after)
+  if (b.length <= a.length) return ''
+  let start = 0
+  while (start < a.length && a[start] === b[start]) start++
+  let end = 0
+  while (end < a.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++
+  return b.slice(start, b.length - end)
+}
