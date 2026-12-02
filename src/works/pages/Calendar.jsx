@@ -116,6 +116,9 @@ export default function Calendar() {
     }
   }
 
+  // 予定〜交通費のサマリーは、ボタンの最後の行の右端に出す（2026-12-03 依頼元の要望。カレンダーを 1 行上げる）
+  const summary = data && staffId !== 'all' && staffId ? <MonthSummary data={data} fares={data.days?.[staffId] || {}} /> : null
+
   return (
     <>
       <div className="works-sticky">
@@ -144,6 +147,7 @@ export default function Calendar() {
               )}
             </>
           )}
+          {!((isAdmin && current) || selfInput) && summary}
         </div>
         {((isAdmin && current) || selfInput) && (
           <div className="works-row-actions">
@@ -152,6 +156,7 @@ export default function Calendar() {
             {isAdmin && current && data && (
               <button type="button" className="btn-plain" onClick={() => setFareOpen(true)}>交通費の入力</button>
             )}
+            {summary}
           </div>
         )}
       </div>
@@ -219,6 +224,18 @@ function dayClass(date, data) {
   return ''
 }
 
+function MonthSummary({ data, fares }) {
+  const total = data.items.reduce((a, s) => a + s.minutes, 0)
+  const workDays = new Set(data.items.map((s) => s.work_date)).size
+  const fare = transportTotal(fares)
+  return (
+    <span className="works-cal-summary">
+      予定 <strong>{workDays}</strong> 日・<strong>{hoursLabel(total)}</strong> 時間
+      {fare > 0 && <>　交通費計 <strong>{fare.toLocaleString('ja-JP')}</strong> 円</>}
+    </span>
+  )
+}
+
 function MonthGrid({ data, month, alerts = {}, days: fares = {}, onDay }) {
   const days = useDays(month)
   const today = todayJst()
@@ -227,15 +244,9 @@ function MonthGrid({ data, month, alerts = {}, days: fares = {}, onDay }) {
     for (const s of data.items) (m[s.work_date] ||= []).push(s)
     return m
   }, [data])
-  const total = data.items.reduce((a, s) => a + s.minutes, 0)
-  const workDays = Object.keys(byDate).length
   const lead = dow(days[0])
   return (
     <>
-      <div className="works-cal-summary">
-        予定 <strong>{workDays}</strong> 日・<strong>{hoursLabel(total)}</strong> 時間
-        {transportTotal(fares) > 0 && <>　交通費計 <strong>{transportTotal(fares).toLocaleString('ja-JP')}</strong> 円</>}
-      </div>
       <div className="works-cal">
         {WEEKDAYS.map((w, i) => (
           <div key={w} className={`works-cal-head ${i === 0 ? 'is-holiday' : i === 6 ? 'is-sat' : ''}`}>{w}</div>
