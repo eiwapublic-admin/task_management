@@ -97,7 +97,7 @@ export default function useAttendanceSheetPdf() {
           url={preview.url}
           onClose={() => setPreview(null)}
           headerAction={<PdfPreviewActions blob={preview.blob} filename={preview.filename} />}
-          onPrint={() => printImagePages(preview.images, preview.filename.replace(/\.pdf$/, ''))}
+          onPrint={() => printImagePages(preview.images, preview.filename.replace(/\.pdf$/, ''), { offsetTopMm: 3 })}
         />
       )}
       <PdfBusyOverlay show={busy} label="出勤簿を作成しています…" />
