@@ -88,6 +88,15 @@ function tidy(n) {
 }
 
 // 小数第 n 位で四捨五入（FileMaker の Round と同じく、0.5 は絶対値の大きい方へ。浮動小数の誤差を避けて指数表記で丸める）
+// 請求対象期間の月。ふつうは検針日の前月の1日〜末日。
+// 月の半ばに検針するメータ（さくらテナントのガス・水道 01-A-G・01-A-W など）は翌月度の扱いで、検針日はそのまま残すので、
+// 検針日が11日以降なら検針日と同じ月の1日〜末日とする（FileMaker は検針日を便宜上翌月1日にしていた。2026-12-02 依頼）
+export function billingPeriodMonth(readOn) {
+  if (!readOn) return null
+  const month = readOn.slice(0, 7)
+  return Number(readOn.slice(8, 10)) > 10 ? month : shiftMonth(month, -1)
+}
+
 export function roundTo(n, digits) {
   const v = tidy(n)
   const r = Math.round(Number(`${Math.abs(v)}e${digits}`))
@@ -223,7 +232,7 @@ export function buildMeterOutput({ month, tenants, meters, readings, acUsage, oa
     const acOaTotal = freeMonth ? 0 : oaBilling + (acBilling || 0)
 
     const readOn = reading?.read_on || null
-    const periodMonth = readOn ? shiftMonth(readOn.slice(0, 7), -1) : null
+    const periodMonth = billingPeriodMonth(readOn)
 
     return {
       code,
