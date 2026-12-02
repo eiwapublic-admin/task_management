@@ -9,6 +9,7 @@ import { defaultMeterMonth, fetchMeterMonth, floorLabel, meterMonthLabel, saveMe
 import { buildMonthRows, formatRatio, formatTaken, formatValue, jstDateTime, monthProgress } from '../lib/meterMonth'
 import { isMoveInFreeMonth, readingUsage, shiftMonth } from '../lib/meterOutput'
 import { ratioToSpeech, speakValue, speechSupported } from '../lib/speech'
+import { toHalfWidthInput } from '../lib/halfWidthInput'
 import './Dashboard.css'
 import './Meter.css'
 
@@ -223,10 +224,17 @@ export default function MeterMonth() {
                             <strong>{r.tenant?.short_name || r.tenant?.name || ''}</strong>
                             <div className="meter-sub">{r.meter.seal_label || r.meter.room_name || ''}</div>
                           </td>
-                          <td className="is-numeric meter-strong">
-                            {formatValue(r.reading?.value)}
-                            {r.meter.is_oa_meter && r.reading?.value2 != null && (
-                              <div className="meter-sub">{formatValue(r.reading.value2)}</div>
+                          {/* 当月値が未入力なら黄色で知らせる（2026-12-01 依頼。外調機は2つめが空でも） */}
+                          <td
+                            className={`is-numeric meter-strong${
+                              !r.entered || (r.meter.is_oa_meter && r.reading?.value2 == null) ? ' meter-value-missing' : ''
+                            }`}
+                          >
+                            {r.entered ? formatValue(r.reading.value) : <span className="meter-missing-label">未入力</span>}
+                            {r.meter.is_oa_meter && r.entered && (
+                              <div className="meter-sub">
+                                {r.reading?.value2 != null ? formatValue(r.reading.value2) : <span className="meter-missing-label">2つめ未入力</span>}
+                              </div>
                             )}
                           </td>
                           <td className="is-numeric">
@@ -266,7 +274,7 @@ export default function MeterMonth() {
 
 const toText = (v) => (v == null ? '' : String(v))
 const toNum = (v) => {
-  const t = String(v ?? '').replace(/,/g, '').trim()
+  const t = toHalfWidthInput(v).replace(/,/g, '').trim()
   if (t === '') return null
   const n = Number(t)
   return Number.isFinite(n) ? n : NaN
