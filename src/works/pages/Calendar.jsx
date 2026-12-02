@@ -16,7 +16,8 @@ import useAttendanceSheetPdf from '../components/useAttendanceSheetPdf.jsx'
 import TabIcon from '../components/TabIcons.jsx'
 import TimeInput from '../../components/TimeInput.jsx'
 import TransportMonth from '../components/TransportMonth.jsx'
-import { transportTotal } from '../lib/fare.js'
+import { transportTotal, usePastFares } from '../lib/fare.js'
+import FareDatalists from '../components/FareDatalists.jsx'
 
 const METHOD_LABEL = { qr: 'QR', self: '本人が入力', proxy: '管理者が代理入力' }
 
@@ -481,6 +482,7 @@ function DayFare({ date, staffId, value, editable, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
+  const past = usePastFares(editable ? staffId : null)
   if (!editable) {
     if (value?.transport_fee == null && !value?.transport_note) return null
     return (
@@ -509,8 +511,9 @@ function DayFare({ date, staffId, value, editable, onSaved }) {
     <div className="works-punchlog">
       <strong>交通費</strong>
       <div className="works-row-actions" style={{ margin: '4px 0 0' }}>
-        <input className="ui-input works-fare-input" inputMode="numeric" placeholder="円" value={fee} onChange={(e) => setFee(e.target.value)} aria-label="交通費（円）" />
-        <input className="ui-input" style={{ flex: '1 1 10em', minWidth: 0 }} placeholder="交通機関などの補足" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} aria-label="交通機関などの補足" />
+        <FareDatalists id="df" past={past} />
+        <input className="ui-input works-fare-input" inputMode="numeric" list="df-fees" placeholder="円" value={fee} onChange={(e) => setFee(e.target.value)} aria-label="交通費（円）" />
+        <input className="ui-input" list="df-notes" style={{ flex: '1 1 10em', minWidth: 0 }} placeholder="交通機関などの補足" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} aria-label="交通機関などの補足" />
         <button type="button" className="btn-plain" disabled={busy || !dirty} onClick={save}>{busy ? '保存中…' : '交通費を保存'}</button>
         {msg && !dirty && <span className="works-muted">{msg}</span>}
       </div>
