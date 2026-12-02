@@ -3,6 +3,7 @@
 //   PUT /api/works/days { staff_id, work_date, transport_fee, transport_note } … 1 人 1 日の交通費を保存（管理者）
 //                       { staff_id, items: [...] }                         … 1 人の月の一括保存（管理者）
 //       金額・補足とも空なら行を消す
+//   GET /api/works/days?staff_id=… … そのスタッフの過去の入力（金額・補足それぞれ、よく使う順）。入力欄の候補に使う（管理者）
 //   読み出しは GET /api/works/shifts（days）と出勤簿 /api/works/attendance-sheet（sheets[].days）に含める
 import { json } from '../http.js'
 import { getAdminClient } from '../supabase-admin.js'
@@ -40,6 +41,7 @@ function parseFee(v) {
 export async function handleDays(req) {
   const { ctx, error } = await requireWorks(req, { admin: true })
   if (error) return error
+  if (req.method === 'GET') return pastInputs(new URL(req.url).searchParams.get('staff_id'))
   if (req.method !== 'PUT') return json({ error: 'Method Not Allowed' }, 405)
   const b = await req.json().catch(() => ({}))
   if (!UUID_RE.test(String(b.staff_id || ''))) return json({ error: 'スタッフが正しくありません' }, 400)
@@ -75,4 +77,32 @@ export async function handleDays(req) {
   const what = list.length === 1 ? `${list[0].work_date} ${upserts[0] ? `${upserts[0].transport_fee ?? ''}円 ${upserts[0].transport_note || ''}` : '（削除）'}` : `${list.length}日分`
   await log(supabase, ctx, `交通費を保存: ${staff.code} ${staff.name} ${what}`)
   return json({ items })
+}
+
+// 過去の入力（2026-12-02 依頼元の要望「その人の過去の入力をドロップダウンから選べるように」）
+//   金額・補足それぞれ、使った回数の多い順（同数なら最近使った順）に最大 20 件
+async function pastInputs(staffId) {
+  if (!UUID_RE.test(String(staffId || ''))) return json({ error: 'スタッフが正しくありません' }, 400)
+  const supabase = getAdminClient()
+  const { data, error } = await supabase
+    .from('works_days')
+    .select('work_date, transport_fee, transport_note')
+    .eq('staff_id', staffId)
+    .order('work_date', { ascending: false })
+    .limit(2000)
+  if (error) throw error
+  const rank = (values) => {
+    const m = new Map()
+    values.forEach((v, i) => {
+      if (v == null || v === '') return
+      const r = m.get(v) || { v, n: 0, last: i }
+      r.n += 1
+      m.set(v, r)
+    })
+    return [...m.values()].sort((a, b) => b.n - a.n || a.last - b.last).slice(0, 20).map((r) => r.v)
+  }
+  return json({
+    fees: rank((data || []).map((r) => r.transport_fee)),
+    notes: rank((data || []).map((r) => (r.transport_note || '').trim())),
+  })
 }
