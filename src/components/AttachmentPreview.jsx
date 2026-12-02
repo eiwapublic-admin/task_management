@@ -18,7 +18,8 @@ function touchDistance(touches) {
 // タスク詳細モーダルの上に重ねて表示する（オーバーレイのz-indexをより高くする）。
 // 画像はホイール/ピンチでの拡大縮小・ドラッグでの移動に対応する
 // （PDFはブラウザ内蔵のPDFビューア自体がズーム機能を持つため、ここでは制御しない）。
-export default function AttachmentPreview({ attachment, url, onClose, headerAction }) {
+// onPrint を渡すと「プリント」でそれを呼ぶ（PDF をそのまま印刷すると Safari で位置がずれる帳票用。printImagePages.js）
+export default function AttachmentPreview({ attachment, url, onClose, headerAction, onPrint }) {
   const overlayRef = useRef(null)
   const dragRef = useRef(null)
   const pinchRef = useRef(null)
@@ -129,6 +130,10 @@ export default function AttachmentPreview({ attachment, url, onClose, headerActi
   // iframeに表示中のPDFを、そのiframe自身のcontentWindowでprint()する
   // （window.print()だと親ページ〈このモーダルのDOM〉を印刷しようとしてしまうため）
   function handlePrint() {
+    if (onPrint) {
+      onPrint()
+      return
+    }
     const win = iframeRef.current?.contentWindow
     if (!win) return
     win.focus()
