@@ -330,7 +330,7 @@ export const METER_TIME_COLUMN = 'A20_検針記録データ::検針時刻'
 /**
  * 組み立てた出力と、xlsx の先頭シート（xlsxRead.js の readFirstSheetRows の結果）を全セル比べる。
  * ignoreColumns に入れた列（列名）は比べない（セル数にも数えない）。
- * @returns {{ cells: number, problems: { row: number, col: number, column: string, meterNo: string, expected: any, actual: any }[] }}
+ * @returns {{ cells: number, problems: { row: number, col: number, column: string, kind: 'date'|'time'|null, meterNo: string, expected: any, actual: any }[] }}
  */
 export function compareMeterOutput(output, sheetRows, { ignoreColumns = [] } = {}) {
   const ignored = new Set(ignoreColumns)
@@ -346,6 +346,8 @@ export function compareMeterOutput(output, sheetRows, { ignoreColumns = [] } = {
     if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-6
     return a === b
   }
+  // 日付・時刻の列（相違表で通し番号でなく日付・時刻の形で見せるため）
+  const kinds = METER_OUTPUT_COLUMNS.map((_, c) => output.rows.find((r) => r[c] && typeof r[c] === 'object')?.[c].type || null)
   let cells = 0
   const n = Math.max(rows.length, output.rows.length)
   for (let i = 0; i < n; i++) {
@@ -361,6 +363,7 @@ export function compareMeterOutput(output, sheetRows, { ignoreColumns = [] } = {
           row: i + 2,
           col: c + 1,
           column: METER_OUTPUT_COLUMNS[c],
+          kind: kinds[c],
           meterNo: String(o[2] ?? e[2] ?? ''),
           expected,
           actual,
@@ -369,4 +372,20 @@ export function compareMeterOutput(output, sheetRows, { ignoreColumns = [] } = {
     }
   }
   return { cells, problems }
+}
+
+// 相違表のセル。日付・時刻の列は Excel の通し番号を yyyy/mm/dd・hh:mm:ss に直して見せる
+export function formatCompareCell(v, kind) {
+  if (v == null || v === '') return '（空）'
+  if (typeof v === 'number' && kind === 'date') {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000)
+    return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`
+  }
+  if (typeof v === 'number' && kind === 'time') {
+    const sec = Math.round((v - Math.floor(v)) * 86400) % 86400
+    const pad = (x) => String(x).padStart(2, '0')
+    return `${pad(Math.floor(sec / 3600))}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}`
+  }
+  if (typeof v === 'number') return String(Math.round(v * 1e6) / 1e6)
+  return String(v)
 }

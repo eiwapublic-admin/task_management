@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { MIGRATION_FILES, readMigrationCsv } from '../lib/meterCsv'
 import { prepareMigration } from '../lib/meterMigration'
-import { buildMeterOutput, compareMeterOutput } from '../lib/meterOutput'
+import { buildMeterOutput, compareMeterOutput, formatCompareCell as formatCell } from '../lib/meterOutput'
 import { readFirstSheetRows } from '../lib/xlsxRead'
 import { fetchMeterOutputData, importMeterRecords } from '../lib/meter'
 
@@ -9,12 +9,6 @@ import { fetchMeterOutputData, importMeterRecords } from '../lib/meter'
 const IMPORT_ORDER = ['tenants', 'meters', 'ac_units', 'readings', 'ac_usage']
 const CHUNK = 500
 const LABELS = Object.fromEntries(MIGRATION_FILES.map((f) => [f.kind, f.label]))
-
-function formatCell(v) {
-  if (v == null || v === '') return '（空）'
-  if (typeof v === 'number') return String(Math.round(v * 1e6) / 1e6)
-  return String(v)
-}
 
 // 検針マスタ画面の「取込・照合」（2026-10-20〜。docs/meter-plan.md 8章 Phase 1・5）。
 // ① FileMaker から書き出した CSV 5本を取り込む（何度流しても同じ結果。アプリで入力した月は上書きしない）
@@ -265,8 +259,8 @@ export default function MeterImportPanel({ counts, onImported }) {
                             <td>
                               {p.col}. {p.column}
                             </td>
-                            <td>{formatCell(p.expected)}</td>
-                            <td>{formatCell(p.actual)}</td>
+                            <td>{formatCell(p.expected, p.kind)}</td>
+                            <td>{formatCell(p.actual, p.kind)}</td>
                           </tr>
                         ))}
                       </tbody>

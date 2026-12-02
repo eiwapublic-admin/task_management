@@ -12,7 +12,7 @@ import {
   meterMonthLabel,
 } from '../lib/meter'
 import { formatValue } from '../lib/meterMonth'
-import { buildMeterOutput, compareMeterOutput, METER_TIME_COLUMN } from '../lib/meterOutput'
+import { buildMeterOutput, compareMeterOutput, formatCompareCell as formatCell, METER_TIME_COLUMN } from '../lib/meterOutput'
 import {
   buildMeterDataXlsx,
   buildRepairDataXlsx,
@@ -27,12 +27,6 @@ import './Dashboard.css'
 import './Meter.css'
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
-
-function formatCell(v) {
-  if (v == null || v === '') return '（空）'
-  if (typeof v === 'number') return String(Math.round(v * 1e6) / 1e6)
-  return String(v)
-}
 
 // 出力と報告（Phase 3。2026-11-10〜。docs/meter-plan.md 5章・6章。FileMaker の「Excel出力」「報告」）。
 //   ① 検針データ_yyyy年mm月分.xlsx（47列）… 検針値・空調データ・マスタから組み立てる。FileMaker の xlsx と突き合わせもできる
@@ -261,8 +255,8 @@ export default function MeterReport() {
                               <td>
                                 {p.col}. {p.column}
                               </td>
-                              <td>{formatCell(p.expected)}</td>
-                              <td>{formatCell(p.actual)}</td>
+                              <td>{formatCell(p.expected, p.kind)}</td>
+                              <td>{formatCell(p.actual, p.kind)}</td>
                             </tr>
                           ))}
                         </tbody>
