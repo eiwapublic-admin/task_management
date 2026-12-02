@@ -367,7 +367,7 @@
 .works-month { min-width: 7em; text-align: center; font-size: var(--fs-lg); }
 .works-sep { width: 12px; }
 .works-staff-select { width: auto; max-width: 260px; }
-.works-cal-summary { margin: 4px 0 8px; color: var(--text-muted); }
+.works-cal-summary { margin-left: auto; color: var(--text-muted); white-space: nowrap; }
 .works-cal-summary strong { color: var(--text-strong); }
 .works-cal {
   display: grid;
