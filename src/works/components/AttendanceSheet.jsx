@@ -18,6 +18,9 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
   const monthText = `${y}年${m}月`
   const paid = new Set(sheet.paid_days || [])
   const special = new Set(sheet.special_days || [])
+  // 日別の交通費（2026-12-02）
+  const fares = sheet.days || {}
+  const fareTotal = Object.values(fares).reduce((a, f) => a + (f.transport_fee || 0), 0)
 
   const byDate = {}
   for (const s of shifts) (byDate[s.work_date] ||= []).push(s)
@@ -127,7 +130,9 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
                 ))}
               </div>
               <div className="att-c att-c-work" />
-              <div className="att-c att-c-fare" />
+              <div className="att-c att-c-fare">
+                {fares[date]?.transport_fee != null && <div className="att-v is-actual att-fare">{fares[date].transport_fee.toLocaleString('ja-JP')}</div>}
+              </div>
             </div>
           )
         })}
@@ -166,7 +171,10 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
             </div>
           ))}
         </div>
-        <div className="att-right" style={{ top: '2.5mm' }}>交通費計</div>
+        <div className="att-right" style={{ top: '2.5mm' }}>
+          交通費計
+          {fareTotal > 0 && <b className="att-right-val">{fareTotal.toLocaleString('ja-JP')}</b>}
+        </div>
         <div className="att-right" style={{ top: '11.2mm' }}>手当</div>
         <div className="att-right" style={{ top: '19.9mm' }}>皆勤</div>
         <div className="att-stamp-month">{monthText}</div>

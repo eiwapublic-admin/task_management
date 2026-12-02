@@ -5,6 +5,7 @@
 //   POST   /api/works/shifts   { staff_id, work_date, site_id, plan_start, plan_end, note } … 手で追加（管理者）
 //   PATCH  /api/works/shifts   { id, … }                        … 手で変更（管理者）
 //   DELETE /api/works/shifts?id=…                                … 削除（管理者）
+//   日別の交通費は days.js（GET の days に含める）
 //
 // 自動作成のきまり（現行「予定一括作成」と同じ＋保護）:
 //   ・その日に有効な勤務体系（適用開始日が最も新しいもの）の曜日別パターンで 1 日 1 件
@@ -19,6 +20,7 @@ import { closedDaysInRange } from '../closedDays.js'
 import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { log } from './masters.js'
+import { loadMonthDays } from './days.js'
 import { pushToStaff } from './push.js'
 import { addMonths, dow, monthRange, shiftMinutes, todayJst } from './time.js'
 
@@ -305,7 +307,8 @@ export async function handleShifts(req) {
       return json({ error: 'スタッフが正しくありません' }, 400)
     }
     const settings = await loadSettings(supabase)
-    const { items, holidays, companyHolidays } = await loadMonthShifts(supabase, month, { staffIds: staffId === 'all' ? null : [staffId], settings })
+    const staffIds = staffId === 'all' ? null : [staffId]
+    const [{ items, holidays, companyHolidays }, days] = await Promise.all([loadMonthShifts(supabase, month, { staffIds, settings }), loadMonthDays(supabase, month, staffIds)])
     let staff = null
     if (ctx.isAdmin) {
       const { data } = await supabase.from('works_staff').select('id, code, name, status, punch_method').neq('status', 'retired').order('code')
@@ -317,6 +320,8 @@ export async function handleShifts(req) {
       items,
       holidays,
       company_holidays: companyHolidays,
+      // 日別の交通費 { [staff_id]: { [日付]: { transport_fee, transport_note } } }
+      days,
       staff,
       last_auto_month: ctx.isAdmin ? settings.last_auto_month || null : undefined,
     })

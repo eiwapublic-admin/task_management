@@ -1224,3 +1224,16 @@
   background: var(--works-accent-soft);
 }
 .works-check-item .works-muted { font-size: 12px; }
+
+/* 交通費の入力（components/TransportMonth.jsx。2026-12-02） */
+.works-fare-input { width: 7em; text-align: right; }
+.works-fare-input.is-error { border-color: #c62828; }
+.works-fare-table td { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
+.works-fare-table td .ui-input { min-width: 0; }
+.works-fare-work { font-size: var(--fs-sm); min-width: 9em; }
+.works-fare-off td { background: var(--surface-2, #f7f7f9); }
+.works-fare-sun { color: #c62828; }
+.works-fare-sat { color: #1f5fbf; }
+.works-fare-total { font-size: var(--fs-sm); color: var(--text-muted); }
+.works-fare-total strong { color: var(--text-strong); font-size: var(--fs-md, 1rem); }
+.works-cal-fare { display: block; color: #956900; font-size: 0.85em; }

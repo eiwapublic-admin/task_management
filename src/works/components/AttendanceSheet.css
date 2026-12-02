@@ -306,3 +306,14 @@ body.pdf-capture-mode .att-sheet {
   white-space: nowrap;
   overflow: hidden;
 }
+
+/* 日別の交通費と交通費計（2026-12-02） */
+.att-fare { text-align: right; }
+.att-right-val {
+  position: absolute;
+  right: 0.8mm;
+  bottom: 0.6mm;
+  font-size: 10pt;
+  font-weight: 700;
+  color: #222;
+}

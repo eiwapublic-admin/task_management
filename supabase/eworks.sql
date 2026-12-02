@@ -468,3 +468,30 @@ end $$;
 --   （空のときは eWorks 管理者全員）。申請が来たら労務管理者へ、承認・却下は本人へプッシュ通知する
 -- =============================================================================
 alter table works_settings add column if not exists labor_manager_ids uuid[] not null default '{}';
+
+-- =============================================================================
+-- 日別の交通費（2026-12-02 依頼元の要望。docs/eworks-plan.md 9章 works_days の一部を先行）
+--   スタッフ × 日に 1 行。給与入力のときに管理者が日ごとの交通費（円）と交通機関などの補足を入れる。
+--   出勤簿の「交通費」欄・「交通費計」と、勤務一覧の交通費計に出す。金額も補足も空にすると行を消す
+-- =============================================================================
+create table if not exists works_days (
+  id             uuid primary key default gen_random_uuid(),
+  staff_id       uuid not null references works_staff(id) on delete cascade,
+  work_date      date not null,
+  transport_fee  integer check (transport_fee is null or transport_fee between 0 and 1000000),
+  transport_note text,
+  updated_by     uuid references users(id) on delete set null,
+  updated_at     timestamptz not null default now(),
+  unique (staff_id, work_date)
+);
+create index if not exists works_days_date_idx on works_days (work_date);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['works_days'] loop
+    execute format('grant select, insert, update, delete on %I to service_role', t);
+    execute format('alter table %I enable row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
+  end loop;
+end $$;
