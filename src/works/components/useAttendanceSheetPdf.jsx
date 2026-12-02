@@ -4,6 +4,7 @@ import AttendanceSheet from './AttendanceSheet.jsx'
 import AttachmentPreview from '../../components/AttachmentPreview.jsx'
 import PdfPreviewActions from '../../components/PdfPreviewActions.jsx'
 import PdfBusyOverlay from '../../components/PdfBusyOverlay.jsx'
+import printImagePages from '../../components/printImagePages.js'
 import { api, getToken } from '../lib/api.js'
 
 // 出勤簿 PDF の出力（2026-11-24。タスク管理の帳票 useWasteSheetPdfExport と同じ流れ）
@@ -53,15 +54,18 @@ export default function useAttendanceSheetPdf() {
         const pages = sheetRef.current ? [...sheetRef.current.querySelectorAll('.att-sheet')] : []
         if (pages.length !== d.sheets.length) throw new Error('シートの準備に失敗しました')
         const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+        const images = []
         for (let i = 0; i < pages.length; i++) {
           // 人数が多いとファイルが大きくなるので JPEG にする（保存先の上限 10MB）
           const canvas = await html2canvas(pages[i], { scale: 2.5, backgroundColor: '#ffffff' })
           if (i > 0) pdf.addPage()
-          pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
+          const jpeg = canvas.toDataURL('image/jpeg', 0.9)
+          images.push(jpeg)
+          pdf.addImage(jpeg, 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
         }
         const filename = sheetFilename(month, d.sheets)
         const blob = pdf.output('blob')
-        setPreview({ filename, blob, url: await createPreviewUrl(blob, filename) })
+        setPreview({ filename, blob, images, url: await createPreviewUrl(blob, filename) })
       } finally {
         document.body.classList.remove('pdf-capture-mode')
       }
@@ -93,6 +97,7 @@ export default function useAttendanceSheetPdf() {
           url={preview.url}
           onClose={() => setPreview(null)}
           headerAction={<PdfPreviewActions blob={preview.blob} filename={preview.filename} />}
+          onPrint={() => printImagePages(preview.images, preview.filename.replace(/\.pdf$/, ''))}
         />
       )}
       <PdfBusyOverlay show={busy} label="出勤簿を作成しています…" />
