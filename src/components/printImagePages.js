@@ -1,57 +1,55 @@
-// A4 縦の帳票を、PDF ではなく「ページごとの画像」を並べたページで印刷する（2026-12-02）。
+import './printImagePages.css'
+
+// A4 縦の帳票を、PDF ではなく「ページごとの画像」で印刷する（2026-12-02）。
 // プレビューの iframe に出した PDF を Safari で印刷すると、ページが上へ約 8mm ずれて印刷される
-// （上端が切れる・上の余白が PDF を別アプリで印刷したときより狭い）。PDF の印刷はブラウザ任せで
-// 位置を指定できないため、PDF と同じ画像を @page で余白 0 の A4 に 1 枚ずつ置いて印刷する。
-// - window.open() はホーム画面アプリでポップアップ扱いになりうるので、隠した iframe を使う。
-// - iframe はアプリの CSP（style-src 'self'。インラインの <style> 不可）を受け継ぐので、
-//   スタイルは構築可能スタイルシート（adoptedStyleSheets。CSP の対象外）で入れる。
-//   画像は data: URL（img-src で許可済み）。
+// （上端が切れる・上の余白が PDF を別アプリで印刷したときより狭い）。PDF の印刷位置はブラウザ任せで
+// 指定できないため、PDF と同じ画像を余白 0 の A4 に 1 枚ずつ置いて印刷する。
+// 経緯: 最初は隠した iframe（幅・高さ 0）に画像を並べて iframe を印刷したが、Safari では印刷
+//   プレビューの時点で画像が上へ 3〜14mm ずれ、ずれ方も一定しなかった（2026-12-02 報告）。
+//   いまはアプリのページ自体を印刷し、印刷のときだけ画面を消して画像だけを出す。
+// - @page はクラスで範囲を絞れないので、印刷する間だけ構築可能スタイルシートで足して、終わったら外す
+//   （アプリの CSP は style-src 'self' でインラインの <style> 不可。構築可能スタイルシートは対象外）。
 // - 高さを 297mm ちょうどにすると端数で白紙の 2 ページ目が出ることがあるので、枠は 296mm にして
 //   はみ出しを隠す（画像の下端 1mm は帳票の余白なので消えても困らない）。
-// - それでも Safari では PDF を別アプリで印刷したときより上の余白が約 3mm 狭かった（2026-12-02 報告）。
-//   offsetTopMm で画像を下へずらす（下端が同じだけ切れるので、帳票の下の余白より小さくすること）。
-const RULES = [
-  '@page { size: A4 portrait; margin: 0; }',
-  'html, body { margin: 0; padding: 0; background: #fff; }',
-  '.page { width: 210mm; height: 296mm; overflow: hidden; break-after: page; page-break-after: always; }',
-  '.page:last-child { break-after: auto; page-break-after: auto; }',
-  '.page img { display: block; width: 210mm; height: 297mm; }',
-]
+// - iOS/iPadOS のホーム画面アプリでは window.print() が効かない（AttachmentPreview はそこでプリントを隠す）。
+let cleanup = null
 
-export default function printImagePages(images, title = '', { offsetTopMm = 0 } = {}) {
-  const frame = document.createElement('iframe')
-  frame.setAttribute('aria-hidden', 'true')
-  Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0', visibility: 'hidden' })
-  document.body.appendChild(frame)
+export default function printImagePages(images) {
+  if (cleanup) cleanup()
 
-  const doc = frame.contentDocument
-  doc.title = title
-  const sheet = new frame.contentWindow.CSSStyleSheet()
-  sheet.replaceSync(RULES.join('\n'))
-  doc.adoptedStyleSheets = [sheet]
-  // 構築可能スタイルシートは変数を入れにくいので、ずらす量だけ要素の style で入れる（CSSOM なので CSP の対象外）
-
+  const root = document.createElement('div')
+  root.className = 'print-image-pages'
   const loads = images.map((src) => {
-    const page = doc.createElement('div')
+    const page = document.createElement('div')
     page.className = 'page'
-    const img = doc.createElement('img')
+    const img = document.createElement('img')
     img.alt = ''
-    if (offsetTopMm) img.style.marginTop = `${offsetTopMm}mm`
     const loaded = new Promise((resolve) => {
       img.onload = resolve
       img.onerror = resolve
     })
     img.src = src
     page.appendChild(img)
-    doc.body.appendChild(page)
+    root.appendChild(page)
     return loaded
   })
+  document.body.appendChild(root)
+
+  const pageSheet = new CSSStyleSheet()
+  pageSheet.replaceSync('@page { size: A4 portrait; margin: 0; }')
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, pageSheet]
+  document.documentElement.classList.add('printing-image-pages')
+
+  cleanup = () => {
+    cleanup = null
+    window.removeEventListener('afterprint', cleanup)
+    document.documentElement.classList.remove('printing-image-pages')
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== pageSheet)
+    root.remove()
+  }
 
   return Promise.all(loads).then(() => {
-    const win = frame.contentWindow
-    win.focus()
-    win.print()
-    // print() がダイアログを閉じるまで戻らないブラウザと、すぐ戻るブラウザがある。後者のため待ってから消す
-    setTimeout(() => frame.remove(), 60000)
+    window.addEventListener('afterprint', cleanup)
+    window.print()
   })
 }
