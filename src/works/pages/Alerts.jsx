@@ -9,6 +9,7 @@ import KeyCell from '../components/KeyCell.jsx'
 import PunchRequestList from '../components/PunchRequestList.jsx'
 import { LEVEL_BADGE } from '../lib/alerts.js'
 import { DayModal } from './Calendar.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 const KINDS = [
   ['absent', '未出勤'],
@@ -29,6 +30,7 @@ function monthLabel(ym) {
 }
 
 export default function Alerts() {
+  const fillRef = useFillHeight()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'requests' ? 'requests' : 'alerts'
   const setTab = (t) => setParams(t === 'requests' ? { tab: t } : {}, { replace: true })
@@ -167,7 +169,7 @@ export default function Alerts() {
           {items.length === 0 ? (
             <div className="ui-empty">{status === 'open' ? '未確認の要確認はありません' : '確認済みのものはありません'}</div>
           ) : (
-            <div className="ui-table-wrap works-scroll">
+            <div className="ui-table-wrap works-scroll" ref={fillRef}>
               <table className="ui-table works-alerts works-clickable">
                 <thead>
                   <tr>

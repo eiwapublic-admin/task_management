@@ -18,6 +18,7 @@ import TimeInput from '../../components/TimeInput.jsx'
 import TransportMonth from '../components/TransportMonth.jsx'
 import { transportTotal, usePastFares } from '../lib/fare.js'
 import FareDatalists from '../components/FareDatalists.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 const METHOD_LABEL = { qr: 'QR', self: '本人が入力', proxy: '管理者が代理入力' }
 
@@ -297,6 +298,7 @@ function Diff({ value, plan, short = false }) {
 }
 
 function AllTable({ data, month, onPick }) {
+  const fillRef = useFillHeight()
   const days = useDays(month)
   const map = useMemo(() => {
     const m = {}
@@ -304,7 +306,7 @@ function AllTable({ data, month, onPick }) {
     return m
   }, [data])
   return (
-    <div className="ui-table-wrap works-all works-scroll">
+    <div className="ui-table-wrap works-all works-scroll" ref={fillRef}>
       <table className="ui-table">
         <thead>
           <tr>

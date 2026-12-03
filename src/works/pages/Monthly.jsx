@@ -12,6 +12,7 @@ import useAttendanceSheetPdf from '../components/useAttendanceSheetPdf.jsx'
 import HelpTip from '../components/HelpTip.jsx'
 import TabIcon from '../components/TabIcons.jsx'
 import { transportTotal } from '../lib/fare.js'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 // 出退勤の入力方法（スタッフ一覧と同じ表記）
 const METHOD_SHORT = { qr: 'QR', self: '本人', proxy: '管理者' }
@@ -28,6 +29,7 @@ function monthLabel(ym) {
 }
 
 export default function Monthly() {
+  const fillRef = useFillHeight()
   const navigate = useNavigate()
   const [month, setMonth] = useState(todayJst().slice(0, 7))
   const [data, setData] = useState(null)
@@ -142,7 +144,7 @@ export default function Monthly() {
       {sheetPdf.error && <p className="works-error">{sheetPdf.error}</p>}
       {!data && !error && <p className="works-muted">読み込み中…</p>}
       {data && (
-        <div className="ui-table-wrap works-scroll">
+        <div className="ui-table-wrap works-scroll" ref={fillRef}>
           <table className="ui-table works-monthly works-clickable">
             <thead>
               <tr>

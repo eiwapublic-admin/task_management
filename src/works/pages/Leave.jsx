@@ -8,6 +8,7 @@ import LeaveRequestForm from '../components/LeaveRequestForm.jsx'
 import LeaveRequestList from '../components/LeaveRequestList.jsx'
 import LeaveSheet from '../components/LeaveSheet.jsx'
 import KeyCell from '../components/KeyCell.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 const ymdLabel = (d) => (d ? d.replaceAll('-', '/') : '')
 // 取得の日数はマイナスで見せる（0 はそのまま）
@@ -15,6 +16,7 @@ const neg = (n) => (n ? `−${n}` : 0)
 const withDow = (d) => `${ymdLabel(d)}（${WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()]}）`
 
 export default function Leave() {
+  const fillRef = useFillHeight()
   const [at, setAt] = useState(todayJst())
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -105,7 +107,7 @@ export default function Leave() {
       {error && <p className="works-error">{error}</p>}
       {!data && !error && <p className="works-muted">読み込み中…</p>}
       {data && (
-        <div className="ui-table-wrap works-scroll">
+        <div className="ui-table-wrap works-scroll" ref={fillRef}>
           <table className="ui-table works-monthly works-clickable">
             <thead>
               <tr>

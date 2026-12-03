@@ -5,11 +5,13 @@ import { useList } from '../components/useList.js'
 import { api } from '../lib/api.js'
 import KeyCell from '../components/KeyCell.jsx'
 import AddButton from '../components/AddButton.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 // QR の作成（ZXing）は発行のときだけ読み込む
 const QrSheet = lazy(() => import('../components/QrSheet.jsx'))
 
 export default function Sites() {
+  const fillRef = useFillHeight()
   const { items, error, reload } = useList('/api/works/sites')
   const [edit, setEdit] = useState(null)
   const [qr, setQr] = useState(null)
@@ -36,7 +38,7 @@ export default function Sites() {
       </div>
       {error && <p className="works-error">{error}</p>}
       {qrError && <p className="works-error">{qrError}</p>}
-      <div className="ui-table-wrap works-scroll">
+      <div className="ui-table-wrap works-scroll" ref={fillRef}>
         <table className="ui-table works-clickable">
           <thead>
             <tr><th className="works-key">作業名称</th><th>作業詳細</th><th>位置</th><th>QR</th><th>状態</th><th /></tr>
