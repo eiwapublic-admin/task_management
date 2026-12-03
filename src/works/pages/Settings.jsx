@@ -1,4 +1,5 @@
 // 設定（現行: Parm）
+// 「会社の休日」欄は 2026-12-03 に削除（日報カレンダーの休館日と連動するので不要。DB の company_holidays 列は残す）
 // 保存ボタンは置かず、項目ごとにすぐ保存する（保存に気づかず画面を移動するのを防ぐ。2026-12-03 依頼元の要望）。
 //   選択・追加・削除 … その場で保存
 //   文字・数字・時刻 … 入力が止まって少したつか、欄を離れたときに保存（画面を移動したときも保存）
@@ -21,7 +22,6 @@ const RULES = [
 const DEFAULT_RULES = { absent_min: 10, late_min: 5, early_min: 5, no_out_min: 60, overtime_min: 30 }
 const TYPE_DELAY = 800
 
-const parseHolidays = (text) => text.split(/[\s,、]+/).map((s) => s.trim().replace(/\//g, '-')).filter(Boolean)
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // カード見出しの右に出す保存の状態
@@ -45,7 +45,6 @@ function CardTitle({ children, s }) {
 
 export default function Settings() {
   const [v, setV] = useState(null)
-  const [holidayText, setHolidayText] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState({})
   const [staff, setStaff] = useState([])
@@ -65,7 +64,6 @@ export default function Settings() {
       .then(({ settings }) => {
         savedRef.current = settings
         setV(settings)
-        setHolidayText((settings.company_holidays || []).join('\n'))
       })
       .catch((e) => setError(e.message))
   }, [])
@@ -191,26 +189,6 @@ export default function Settings() {
     onBlur: () => flush(`rule_${k}`),
   })
 
-  // --- 会社の休日 ---
-  const holidayChange = (e) => {
-    const text = e.target.value
-    setHolidayText(text)
-    later('holidays', 'holidays', () => {
-      const list = parseHolidays(text)
-      return sameJson(list, savedRef.current.company_holidays) ? null : { company_holidays: list }
-    }, 1500)
-  }
-  // 欄を離れたら、保存した形（日付順・重複なし）に表示を整える。保存できなかったときは打った文字を残す
-  const holidayBlur = () => {
-    const text = holidayText
-    flush('holidays')
-    queueRef.current = queueRef.current.then(() => {
-      const saved = savedRef.current.company_holidays || []
-      const list = [...new Set(parseHolidays(text).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
-      if (sameJson(list, saved)) setHolidayText(saved.join('\n'))
-    })
-  }
-
   return (
     <>
       <p className="ui-note" style={{ marginTop: 0 }}>変更はその場で自動的に保存されます（保存ボタンはありません）。</p>
@@ -319,12 +297,6 @@ export default function Settings() {
           </label>
         </div>
         <SaveError s={status.alerts} />
-      </div>
-      <div className="ui-card" style={{ marginTop: 12 }}>
-        <CardTitle s={status.holidays}>会社の休日（年末年始など）</CardTitle>
-        <p className="ui-note" style={{ marginTop: 0 }}>タスク管理の日報カレンダーで「休館日」にした日は、自動で会社の休日になります（ここに入れる必要はありません）。それ以外に休みにしたい日だけ、1 行に 1 日、2026-12-30 の形で入力します。国民の祝日も入力は不要です。</p>
-        <textarea className="ui-textarea" rows={6} value={holidayText} onChange={holidayChange} onBlur={holidayBlur} />
-        <SaveError s={status.holidays} />
       </div>
       <PushCard admin />
       {/* 版の表示と「最新に更新」（ホームを廃止したのでここへ。2026-11-24） */}
