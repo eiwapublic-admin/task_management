@@ -1,5 +1,14 @@
 # 引き継ぎ書（Cloudflare 版・本番稼働中）
 
+最終更新: 2026-12-03（**設計書の追従**（依頼）。`docs/eworks-plan.md` に 14-4-2（11/25 の改修 #190〜#192）・14-5（12/2〜12/3 の交通費・印刷位置・画面の見直し #203〜#215）を追加し、冒頭の状態・7-1 会社の休日・9-2 `works_days`／`works_settings`・10-3 実装後の画面構成・12章 印刷位置・14-3-6 共通ルールを更新。この引き継ぎ書にも 381〜388番を追記。文書のみ。389番）。
+最終更新: 2026-12-03（**eWorks 一覧表を画面の下端いっぱいまで**（依頼。PR #215）。新部品 `src/works/components/useFillHeight.js`: 表の箱 `.works-scroll` の max-height を、`.works-main` の下端（スマホは下部メニューの上）から実際の位置で計って決める（最小 240px、ResizeObserver で追従）。勤務一覧・スタッフ別・要確認・有給休暇の管理・スタッフ・出勤パターン・現場。DB 変更なし。388番）。
+最終更新: 2026-12-03（**eWorks スタッフ一覧に「主な現場」、PC で横スクロールさせない**（依頼。PR #214）。主な現場は今日有効な勤務体系の `main_site_id`（今日より後に始まるものしか無い人はいちばん早いもの。`worker/lib/works/masters.js` の `attachMainSite`）。見出しを「出退勤」「休館日」に短縮・余白を詰め、主な現場と日報の担当名は折り返す（`.works-staff-table`）。同 PR で設定の「会社の休日」欄を削除（日報の休館日 `closedDaysInRange` に連動するので不要。DB 列は残置）。DB 変更なし。387番）。
+最終更新: 2026-12-03（**eWorks 画面の共通配置と設定の即時保存**（依頼。PR #213）。各画面左上のタイトル（h1）を削除（メニューの反転で現在地がわかる）。新規追加（スタッフ・出勤パターン・現場・休暇申請）は画面右上の［＋］だけ（`components/AddButton.jsx`）。設定（`pages/Settings.jsx`）は保存ボタンを廃止し、選択・追加・削除はその場で、文字入力は入力が止まるか欄を離れたとき・画面移動時に保存（カードの見出しに保存の状態）。労務管理者は 1 人 1 行の選択＋ゴミ箱＋［＋］。DB 変更なし。386番）。
+最終更新: 2026-12-03（**eWorks スタッフ別: サマリーをボタン行の右端へ**（依頼。PR #212）。予定○日・○時間・交通費計（`MonthSummary`）をボタンの最後の行の右端に移し、カレンダーを 1 行上げた。`Calendar.jsx`。385番）。
+最終更新: 2026-12-02（**帳票共通: Safari のプレビュー「プリント」で上へ約 8mm ずれる件の補正**（依頼。PR #206〜#210）。Mac の Safari でアプリ内プレビュー（iframe の PDF）を「プリント」すると A4・100% でもページ全体が上へ約 8mm ずれる。新部品 `src/lib/printablePdf.js` の `createPrintablePdf(jsPDF, options)` を jsPDF の代わりに使い、A4 縦かつ Safari のときだけプリント用の PDF（`printBlob()`）の中身を 8mm 下げる。ダウンロード・共有の PDF（`output('blob')`）はずらさない。対象は A4 縦の帳票すべて（出勤簿・連絡票・ビルメン予定表・残留塩素・備品伝票・自主検査・検針写真・検針お渡し票・廃棄物）。A4 横はずらさない。新しい A4 縦の帳票も下の余白を 8mm 以上とってこれを使う。**失敗した方法**: PDF をやめてページ画像を HTML で印刷（#206〜#208）は Safari でずれが 3〜16mm と一定せず取り消し。スキル `print-and-pdf-download` の Gotcha 9（#211）。384番）。
+最終更新: 2026-12-02（**eWorks 交通費・補足の欄で過去の入力を候補に**（依頼。PR #205）。`GET /api/works/days?staff_id=` が金額・補足それぞれよく使う順に最大 20 件を返し、`<datalist>` で出す（`components/FareDatalists.jsx`、`lib/fare.js` の `usePastFares`）。383番）。
+最終更新: 2026-12-02（**eWorks 日別の交通費**（依頼「給与入力時に日別に交通費を入力できるように」。PR #204）。新テーブル `works_days`（staff_id × work_date で一意。`transport_fee` 円・`transport_note`。金額も補足も空なら行を消す。本番 migration `eworks_days_transport` 適用済み。テーブルが無いうちは空として読む）。入力は管理者のみ: スタッフ別の「交通費の入力」（`components/TransportMonth.jsx`。1 か月を 1 日 1 行、「勤務のある日に同じ金額を入れる」）と日の詳細の交通費欄。出勤簿の交通費欄・交通費計、勤務一覧の交通費計、スタッフ別のサマリーに表示。API は `worker/lib/works/days.js`。382番）。
+最終更新: 2026-12-02（**eWorks 出勤簿: 直接プリントで見出しの上端が切れる**（依頼。PR #203）。画面のプレビューからブラウザで直接プリントするとプリンターの余白で上端約 8mm が切れ、有休付与日数の行や「出勤簿」の頭が欠けた。`AttendanceSheet.css` の見出しの字をすべて上端から 10mm 以上下へ。381番）。
 最終更新: 2026-12-02（**検針: 月の半ばに検針したメータの請求対象期間**（依頼。380番）。検針データ xlsx の請求対象期間_自・至（`meterOutput.js` の新設 `billingPeriodMonth`）を、検針日が11日以降なら検針日と同じ月の1日〜末日に（10日までは従来どおり前月）。さくらテナントのガス・水道 01-A-G・01-A-W は月の半ばに検針して翌月度扱い。FileMaker は検針日を便宜上翌月1日にしていたが、アプリは実際の検針日のまま（突き合わせでは検針日付の1セルずつ違いが残る）。メータを限定せず日付で判定。DB変更なし）
 最終更新: 2026-12-02（**検針: FileMaker との相違表で日付・時刻を日付・時刻の形で表示**（依頼。379番）。相違表（出力と報告・検針マスタの取込・照合の両方）で日付・時刻の列が Excel の通し番号（46327 など）で出ていたのを、`compareMeterOutput` が列の種類（出力セルの type）を `kind` で返し、共通の `formatCompareCell` で yyyy/mm/dd・hh:mm:ss に直す。DB変更なし）
 最終更新: 2026-12-02（**検針: FileMaker の xlsx との突き合わせで検針時刻の相違を無視**（依頼。378番）。出力と報告（`MeterReport.jsx`）の検針データの突き合わせにチェック「検針時刻の相違を無視する」（既定オン）。写真ファイルの時刻の違いで FileMaker と揃わないことがあるため。オンの間は `compareMeterOutput` の `ignoreColumns` に `METER_TIME_COLUMN`（A20_検針記録データ::検針時刻）を渡して比べずセル数にも数えない。読み込んだ xlsx の行を保持し、切り替えると選び直さずに比べ直す。マスタ移行の確認（MeterImportPanel）は従来どおり全列。DB変更なし）
@@ -596,8 +605,8 @@ html2canvasでの再キャプチャの両方で、修正前と比べて退行が
   2026-09-29に実装済み**で、メールソフト方式と併用して運用で評価中。**実施報告書ファイル・現行データのCSV移行（Phase 5）は未着手**。
   計画・フェーズ・実装内容は `docs/bilmen-plan.md` を参照（2026-10-02 更新）
 - **勤怠管理 eWorks（2026-11-14〜）**: FileMaker「eWork2」の移行＋QR 打刻。入口は別 Worker `eworks`（`wrangler.works.jsonc`、画面は `works/`・`src/works/`）。
-  **Phase 1（入口・マスタ・招待）を 2026-11-18 に実装、本番未反映**（DB 適用・管理者の指定・`EWORKS_DEPLOY` 変数の登録が残る）。
-  役割 `field_staff`（現場スタッフ）はタスク管理にはログインできない。計画と進捗は `docs/eworks-plan.md`（14-1）
+  **Phase 1〜4 は本番公開済み**（https://eworks.eiwa-public.workers.dev。2026-12-03 時点）。Phase 5 は交通費（日別）と出勤簿（入力用の印刷フォーム）を先行公開、月締めほかは未着手。
+  役割 `field_staff`（現場スタッフ）はタスク管理にはログインできない。計画と進捗は `docs/eworks-plan.md`（14章。最新は 14-5）
 - **廃棄物（廃棄物実測値管理。2026-09-03〜）**: BKBビル・一般廃棄物の日次重量計測。手入力・
   月別/年度別集計を実装済み（Phase 1〜3を一括実装。スキーマは本番へ適用済みで稼働中）。
   **紙シートの取込は当初Claude Visionでのスキャン読み取りだったが、実際の筆跡で読み取り失敗が
@@ -1458,6 +1467,8 @@ main ブランチに push（または PR をマージ）するだけ。GitHub Ac
 - ローカル: `npm run build:works && npm run dev:works-worker`（API 込み）／画面だけなら `npm run dev:works`（http://localhost:5174）
 - スキーマは `supabase/eworks.sql`。マスタ投入 SQL は `scripts/import-works-masters.py` で手元生成（個人名を含むのでコミットしない）
 - **マージ＝本番デプロイまで Claude が行う**（依頼元の依頼 2026-11-19）。ただし本番 DB への SQL 適用は依頼元の了承を得てから。DB を変える PR は、SQL を本番に適用してからマージする（画面が新しい列を読むため）
+- 画面の共通ルール（docs/eworks-plan.md 14-3-6）: 左上に画面タイトルを置かない／新規追加は右上の［＋］（`AddButton.jsx`）／一覧表の箱は `useFillHeight` で画面の下端まで／詳細画面の保存は固定フッタ／設定は即時保存
+- A4 縦の帳票 PDF は `src/lib/printablePdf.js` の `createPrintablePdf` で作り、プレビューには `printBlob()` を渡す（Safari の印刷ずれ対策。384番）
 - 打刻（Phase 3）: 打刻のきまりは `worker/lib/works/punches.js` の `recordPunch`、採用時刻は `time.js` の `adoptedTime`。QR の合言葉はハッシュだけなので、掲示物の印刷し直しは再発行になる（docs/eworks-plan.md 14-3）
 
 ### ローカル開発
