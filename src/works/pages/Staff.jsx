@@ -24,6 +24,7 @@ export default function Staff() {
   const [filter, setFilter] = useState('current')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(null)
+  const siteName = new Map((sites || []).map((x) => [x.id, x.name]))
   // フリー検索（2026-11-25）: 空白で区切った語がすべて、コード・氏名・ふりがな・所属・入力方法・日報の担当名・メモのどれかに含まれる人
   const words = toHalfWidth(q).toLowerCase().split(/\s+/).filter(Boolean)
   const list = (items || [])
@@ -48,17 +49,19 @@ export default function Staff() {
       </div>
       {error && <p className="works-error">{error}</p>}
       <div className="ui-table-wrap works-scroll">
-        <table className="ui-table works-clickable">
+        {/* PC では横スクロールしない幅に収める（2026-12-03）: 見出しを短く・余白を詰め、主な現場と日報の担当名は折り返す */}
+        <table className="ui-table works-clickable works-staff-table">
           <thead>
-            <tr><th className="works-key">氏名</th><th>所属</th><th>出退勤の入力</th><th>休館日勤務</th><th>状態</th><th>アプリ</th></tr>
+            <tr><th className="works-key">氏名</th><th>所属</th><th className="works-wrap">主な現場</th><th>出退勤</th><th>休館日</th><th>状態</th><th>アプリ</th></tr>
           </thead>
           <tbody>
             {list.map((s) => (
               <tr key={s.id} onClick={() => setOpen(s)}>
                 <KeyCell name={s.name} code={s.code} />
                 <td>{s.dept}</td>
-                <td className="works-nowrap">{METHOD_SHORT[s.punch_method || 'qr']}{s.report_name ? <span className="works-muted">（日報: {s.report_name}）</span> : ''}</td>
-                <td>{s.closed_day_work ? '勤務する' : <span className="works-muted">—</span>}</td>
+                <td className="works-wrap">{siteName.get(s.main_site_id) || <span className="works-muted">—</span>}</td>
+                <td className="works-wrap">{METHOD_SHORT[s.punch_method || 'qr']}{s.report_name ? <span className="works-muted works-sub">日報: {s.report_name}</span> : ''}</td>
+                <td>{s.closed_day_work ? '勤務' : <span className="works-muted">—</span>}</td>
                 <td>{s.status === 'active' ? STATUS_LABEL.active : <span className={`ui-badge ${s.status === 'leave' ? 'is-warn' : ''}`}>{STATUS_LABEL[s.status]}</span>}</td>
                 <td>{s.user_id ? '登録済み' : <span className="works-muted">未登録</span>}</td>
               </tr>

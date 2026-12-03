@@ -1295,3 +1295,11 @@
 /* 設定: 休憩の行は狭い幅でもゴミ箱を同じ行に置く */
 .works-break-row { flex-wrap: nowrap; gap: 4px; }
 .works-break-row .ui-input { min-width: 0; }
+
+/* スタッフ一覧: PC で横スクロールしないよう余白を詰め、長くなりうる欄だけ折り返す（2026-12-03） */
+.works-staff-table th,
+.works-staff-table td { padding-left: 10px; padding-right: 10px; }
+.works-scroll .ui-table td.works-wrap,
+.works-scroll .ui-table th.works-wrap { white-space: normal; }
+.works-staff-table td.works-wrap { min-width: 7em; }
+.works-sub { display: block; font-size: var(--fs-xs); }

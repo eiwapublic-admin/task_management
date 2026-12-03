@@ -4,6 +4,7 @@
 import { json } from '../http.js'
 import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
+import { todayJst } from './time.js'
 
 const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -79,6 +80,7 @@ export async function handleMaster(req, table) {
     if (req.method === 'GET') {
       const { data, error: e } = await supabase.from(table).select('*').order(ORDER[table])
       if (e) throw e
+      if (table === 'works_staff') await attachMainSite(supabase, data)
       return json({ items: data.map(hideSecret) })
     }
     const body = await req.json().catch(() => ({}))
@@ -103,6 +105,20 @@ export async function handleMaster(req, table) {
     console.error(`works ${table} 失敗:`, err)
     return json({ error: '処理に失敗しました' }, 500)
   }
+}
+
+// スタッフ一覧に「主な現場」を付ける（2026-12-03）: 今日有効な勤務体系の主な現場。
+// 今日より後に始まる勤務体系しか無い人は、いちばん早く始まるものを使う
+async function attachMainSite(supabase, staff) {
+  const { data, error } = await supabase.from('works_staff_schedules').select('staff_id, valid_from, main_site_id').order('valid_from')
+  if (error) throw error
+  const today = todayJst()
+  const byStaff = new Map()
+  for (const r of data || []) {
+    const cur = byStaff.get(r.staff_id)
+    if (!cur || r.valid_from <= today) byStaff.set(r.staff_id, r)
+  }
+  for (const s of staff) s.main_site_id = byStaff.get(s.id)?.main_site_id || null
 }
 
 const LABEL = { works_staff: 'スタッフ', works_shift_patterns: '出退勤パターン', works_sites: '現場' }
