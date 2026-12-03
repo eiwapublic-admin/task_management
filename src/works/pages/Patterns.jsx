@@ -5,8 +5,10 @@ import { useList } from '../components/useList.js'
 import { api, hhmm } from '../lib/api.js'
 import KeyCell from '../components/KeyCell.jsx'
 import AddButton from '../components/AddButton.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 export default function Patterns() {
+  const fillRef = useFillHeight()
   const { items, error, reload } = useList('/api/works/patterns')
   const [edit, setEdit] = useState(null)
   const [showStopped, setShowStopped] = useState(false)
@@ -23,7 +25,7 @@ export default function Patterns() {
         <AddButton label="新しいパターン" onClick={() => setEdit({ name: '', start_time: '09:00', end_time: '17:00', telework: false, active: true })} />
       </div>
       {error && <p className="works-error">{error}</p>}
-      <div className="ui-table-wrap works-scroll">
+      <div className="ui-table-wrap works-scroll" ref={fillRef}>
         <table className="ui-table works-clickable">
           <thead>
             <tr><th className="works-key">タイプ名</th><th>出勤予定</th><th>退勤予定</th><th>テレワーク</th><th>状態</th></tr>

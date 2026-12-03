@@ -79,7 +79,7 @@
 .works-content {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 20px 16px 20px;
   padding-top: calc(20px + env(safe-area-inset-top));
 }
 
@@ -98,7 +98,7 @@
     display: none;
   }
   .works-content {
-    padding: 12px 12px 24px;
+    padding: 12px 12px 12px;
     padding-top: calc(12px + env(safe-area-inset-top));
   }
   .works-tabbar {

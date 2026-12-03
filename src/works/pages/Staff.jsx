@@ -7,6 +7,7 @@ import { useList } from '../components/useList.js'
 import { api, hhmm, STATUS_LABEL, WEEKDAYS } from '../lib/api.js'
 import { toHalfWidth } from '../../lib/halfWidthInput.js'
 import AddButton from '../components/AddButton.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 const METHOD_LABEL = { qr: 'QR（現場の QR をかざす）', self: '本人が入力', proxy: '管理者が代理入力' }
 // 一覧での短い表記
@@ -18,6 +19,7 @@ const METHOD_NOTE = {
 }
 
 export default function Staff() {
+  const fillRef = useFillHeight()
   const { items, error, reload } = useList('/api/works/staff')
   const { items: patterns } = useList('/api/works/patterns')
   const { items: sites } = useList('/api/works/sites')
@@ -48,7 +50,7 @@ export default function Staff() {
         <AddButton label="新しいスタッフ" onClick={() => setOpen({ code: '', name: '', kana: '', dept: '', hired_on: '', status: 'active', closed_day_work: false, punch_method: 'qr', report_name: '', note: '' })} />
       </div>
       {error && <p className="works-error">{error}</p>}
-      <div className="ui-table-wrap works-scroll">
+      <div className="ui-table-wrap works-scroll" ref={fillRef}>
         {/* PC では横スクロールしない幅に収める（2026-12-03）: 見出しを短く・余白を詰め、主な現場と日報の担当名は折り返す */}
         <table className="ui-table works-clickable works-staff-table">
           <thead>
