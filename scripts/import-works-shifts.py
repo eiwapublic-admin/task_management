@@ -11,14 +11,16 @@
 
 取込のきまり:
   - 作業明細の 1 行 = works_shifts の 1 行（予定の開始・終了がある行だけ。空の日は入れない）
+  - 予定のない日に実績だけある行（臨時の出勤）は、実績の時刻を予定にも入れ、補足に「予定なし」と残す
   - 予定 = 作業開始予定時刻／作業終了予定時刻、実績 = 作業開始時刻／作業終了時刻（FileMaker が採用した時刻。
     手入力 → 取込 → 予定 の順で決まった値）。有休の日も FileMaker は時間を数えているので、そのまま入れる
   - パターンは出退勤タイプの名前で works_shift_patterns に合わせる。現場は作業明細の納品場所コード、
     なければその人の勤務体系の主な現場
   - 日別の備考が「テレワーク」の日はテレワークの印を付ける
   - 残業・休日の時間は eWorks にまだ列がない（Phase 5）ため、補足（note）に「FileMaker: 残業 1 時間」の形で残す
-  - eWorks で出勤・退勤を記録した日、手で追加・変更した日、打刻のある日は eWorks を正として残す
-    （その日の FileMaker の行は入れない）。それ以外の期間内の予定は消して FileMaker の行で置き換える
+  - eWorks で出勤・退勤を記録した日、手で追加・変更した日、打刻のある日が 1 日でもある「人 × 月」は、
+    eWorks で運用を始めた月として eWorks を正とし、その月は何も変えない（FileMaker の行も入れない）。
+    それ以外の期間内の予定は消して FileMaker の行で置き換える
   - 交通費（日別）は、eWorks で入力していない日だけ入れる
 """
 import argparse
@@ -100,12 +102,16 @@ def main():
         if not d or not (a.dfrom <= d <= a.dto):
             continue
         ps, pe = tm(r.get('作業開始予定時刻')), tm(r.get('作業終了予定時刻'))
-        if not ps or not pe or ps >= pe:
-            if tm(r.get('作業開始時刻')):
-                skipped += 1
-            continue
         acs, ace = tm(r.get('作業開始時刻')), tm(r.get('作業終了時刻'))
         notes = []
+        if not ps or not pe or ps >= pe:
+            # 予定のない日に実績だけ入っている（臨時の出勤）。eWorks の予定は必須なので実績の時刻を予定にも入れる
+            if not acs or not ace or acs >= ace:
+                if acs:
+                    skipped += 1
+                continue
+            ps, pe = acs, ace
+            notes.append('予定なし')
         ot, hol = num(r.get('うち実績残業時間')), num(r.get('うち実績休日時間'))
         if ot:
             notes.append(f'残業 {hours(ot)} 時間')
@@ -130,16 +136,16 @@ def main():
         vals = ',\n  '.join(f'({q(k[0])}, {q(k[1])}, {v[0]}, {q(v[1])})' for k, v in sorted(fees.items()))
         w(f'insert into fm_fee values\n  {vals};\n')
     w(f"""
--- eWorks を正として残す日（出勤・退勤の記録、手で追加・変更、打刻がある日）
-create temp table keep_day on commit drop as
-select distinct sh.staff_id, sh.work_date from works_shifts sh
+-- eWorks を正として残す「人 × 月」（出勤・退勤の記録、手で追加・変更、打刻が 1 日でもある月）
+create temp table keep_month on commit drop as
+select distinct sh.staff_id, date_trunc('month', sh.work_date)::date as m from works_shifts sh
 where sh.work_date between {q(a.dfrom)} and {q(a.dto)}
   and (sh.actual_start is not null or sh.actual_end is not null or sh.source = 'manual'
        or exists (select 1 from works_punches p where p.shift_id = sh.id));
 
 delete from works_shifts sh
 where sh.work_date between {q(a.dfrom)} and {q(a.dto)}
-  and not exists (select 1 from keep_day k where k.staff_id = sh.staff_id and k.work_date = sh.work_date);
+  and not exists (select 1 from keep_month k where k.staff_id = sh.staff_id and k.m = date_trunc('month', sh.work_date)::date);
 
 insert into works_shifts (staff_id, work_date, site_id, pattern_id, plan_start, plan_end, actual_start, actual_end, telework, note, source)
 select s.id, f.d,
@@ -149,7 +155,7 @@ from fm_shift f
 join works_staff s on s.code = f.code
 left join works_shift_patterns p on p.name = f.ptype
 left join works_sites site on site.code = f.site
-where not exists (select 1 from keep_day k where k.staff_id = s.id and k.work_date = f.d);
+where not exists (select 1 from keep_month k where k.staff_id = s.id and k.m = date_trunc('month', f.d)::date);
 
 insert into works_days (staff_id, work_date, transport_fee, transport_note)
 select s.id, f.d, f.fee, nullif(f.note, '')
