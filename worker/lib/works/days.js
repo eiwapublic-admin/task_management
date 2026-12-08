@@ -106,3 +106,71 @@ async function pastInputs(staffId) {
     notes: rank((data || []).map((r) => (r.transport_note || '').trim())),
   })
 }
+
+// ---------------------------------------------------------------------------
+// 月額の交通費（2026-12-08 依頼元の要望。定期代の人が多いため 1 か月単位でも入れる）
+//   その月の交通費 = 月額分（works_months.transport_fee）+ 日別（works_days）の合計
+//   PUT /api/works/months { staff_id, month, transport_fee, transport_note } … 月額分を保存（管理者。空にすると消す）
+//   勤務体系の「月額の交通費」は、予定を作るときに applyMonthlyFares でその月に入れる（手で直した月は上書きしない）
+// ---------------------------------------------------------------------------
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+
+// { [staff_id]: { transport_fee, transport_note, transport_auto } }。テーブルが無いときは空
+export async function loadMonthFares(supabase, month, staffIds = null) {
+  let q = supabase.from('works_months').select('staff_id, transport_fee, transport_note, transport_auto').eq('month', month)
+  if (staffIds) q = q.in('staff_id', staffIds)
+  const { data, error } = await q
+  if (error) {
+    console.error('works_months 読み込み失敗:', error.message)
+    return {}
+  }
+  const m = {}
+  for (const r of data || []) if (r.transport_fee != null || r.transport_note) m[r.staff_id] = { transport_fee: r.transport_fee, transport_note: r.transport_note || '', transport_auto: !!r.transport_auto }
+  return m
+}
+
+export async function handleMonths(req) {
+  const { ctx, error } = await requireWorks(req, { admin: true })
+  if (error) return error
+  if (req.method !== 'PUT') return json({ error: 'Method Not Allowed' }, 405)
+  const b = await req.json().catch(() => ({}))
+  if (!UUID_RE.test(String(b.staff_id || ''))) return json({ error: 'スタッフが正しくありません' }, 400)
+  if (!MONTH_RE.test(String(b.month || ''))) return json({ error: '月が正しくありません' }, 400)
+  const { fee, error: fe } = parseFee(b.transport_fee)
+  if (fe) return json({ error: `月額: ${fe}` }, 400)
+  const note = String(b.transport_note || '').trim().slice(0, 200) || null
+  const supabase = getAdminClient()
+  const { data: staff } = await supabase.from('works_staff').select('code, name').eq('id', b.staff_id).maybeSingle()
+  if (!staff) return json({ error: 'スタッフが見つかりません' }, 404)
+  // 空にしても行は残す（transport_auto=false で「手で消した」ことを覚え、予定の作り直しで月額を入れ直さない）
+  const { error: e } = await supabase
+    .from('works_months')
+    .upsert({ staff_id: b.staff_id, month: b.month, transport_fee: fee, transport_note: note, transport_auto: false, updated_by: ctx.user.id, updated_at: new Date().toISOString() }, { onConflict: 'staff_id,month' })
+  if (e) throw e
+  await log(supabase, ctx, `月額の交通費を保存: ${staff.code} ${staff.name} ${b.month} ${fee ?? ''}円 ${note || ''}`)
+  return json({ ok: true })
+}
+
+// 予定の作成時に、勤務体系の月額の交通費をその月に入れる。fees: { [staff_id]: 金額 | null }
+//   行が無いか、前に自動で入れた行（transport_auto）だけを書き換える。手で直した月はそのまま
+export async function applyMonthlyFares(supabase, month, fees) {
+  const ids = Object.keys(fees)
+  if (!ids.length) return
+  const { data, error } = await supabase.from('works_months').select('staff_id, transport_auto').eq('month', month).in('staff_id', ids)
+  if (error) {
+    console.error('works_months 読み込み失敗:', error.message)
+    return
+  }
+  const cur = new Map((data || []).map((r) => [r.staff_id, r]))
+  const rows = []
+  for (const id of ids) {
+    const r = cur.get(id)
+    if (r && !r.transport_auto) continue
+    const fee = fees[id]
+    if (!r && !fee) continue
+    rows.push({ staff_id: id, month, transport_fee: fee || null, transport_note: fee ? '定額（勤務体系）' : null, transport_auto: true, updated_at: new Date().toISOString() })
+  }
+  if (!rows.length) return
+  const { error: e } = await supabase.from('works_months').upsert(rows, { onConflict: 'staff_id,month' })
+  if (e) console.error('works_months 月額の交通費の反映に失敗:', e.message)
+}

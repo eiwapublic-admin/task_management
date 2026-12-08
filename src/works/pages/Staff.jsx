@@ -90,10 +90,14 @@ function StaffDetail({ value, patterns, sites, onClose, onDone }) {
   const isNew = !value.id
   return (
     <Modal title={isNew ? 'スタッフを登録' : `${value.code} ${value.name}`} onClose={onClose} size="lg">
+      {/* タブだと気づきにくいとの依頼元の要望（2026-12-08）で、画面幅いっぱいの大きなタブにして説明を添える */}
       {!isNew && (
-        <div className="ui-segmented">
-          {[['basic', '基本情報'], ['schedule', '勤務体系']].map(([k, label]) => (
-            <button key={k} type="button" className={`ui-segmented-btn ${tab === k ? 'is-active' : ''}`} onClick={() => setTab(k)}>{label}</button>
+        <div className="works-tabs" role="tablist">
+          {[['basic', '基本情報', '氏名・入社日・入力方法・招待'], ['schedule', '勤務体系', '曜日ごとの出勤・休日扱い・交通費']].map(([k, label, sub]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={`works-tab ${tab === k ? 'is-active' : ''}`} onClick={() => setTab(k)}>
+              <span className="works-tab-label">{label}</span>
+              <span className="works-tab-sub">{sub}</span>
+            </button>
           ))}
         </div>
       )}
@@ -184,6 +188,8 @@ const emptySchedule = () => ({
   break_overrides: [],
   holiday_work: false,
   commute_allowance: false,
+  holiday_weekdays: [],
+  monthly_transport_fee: '',
 })
 
 function Schedules({ staff, patterns, sites, onDone }) {
@@ -267,6 +273,30 @@ function Schedules({ staff, patterns, sites, onDone }) {
           <label><input type="checkbox" checked={closedDayWork} onChange={(e) => setClosedDayWork(e.target.checked)} /> 休館日も勤務する</label>
         </div>
         <p className="ui-note" style={{ margin: 0 }}>休館日も勤務するをオンにすると、日報カレンダーの休館日にも予定を作ります（スタッフごとの設定で、どの適用開始日でも共通です）。</p>
+        <div className="ui-label">休日勤務扱いにする曜日（予定は作りますが、その日の勤務時間は休日時間として数えます）</div>
+        <div className="works-check-row">
+          {WEEKDAYS.map((w, i) => {
+            const on = (edit.holiday_weekdays || []).map(Number).includes(i)
+            return (
+              <label key={w}>
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={(e) => setEdit({ ...edit, holiday_weekdays: e.target.checked ? [...(edit.holiday_weekdays || []), i] : (edit.holiday_weekdays || []).filter((d) => Number(d) !== i) })}
+                />{' '}
+                {w}
+              </label>
+            )
+          })}
+        </div>
+        <p className="ui-note" style={{ margin: 0 }}>例: 土曜も出勤するが、土曜は休日勤務として扱う人は「土」にチェック。出勤パターンが「休み」の曜日・祝日・休館日の勤務は、チェックしなくても休日時間になります。</p>
+        <div className="works-row-actions" style={{ margin: 0 }}>
+          <label className="ui-field" style={{ maxWidth: '16em' }}>
+            <span>月額の交通費（定期代など。円）</span>
+            <input className="ui-input" inputMode="numeric" value={edit.monthly_transport_fee ?? ''} onChange={(e) => setEdit({ ...edit, monthly_transport_fee: e.target.value })} placeholder="なし" />
+          </label>
+        </div>
+        <p className="ui-note" style={{ margin: 0 }}>月額を入れると、予定を作るときにその月の交通費として自動で入ります（スタッフ別の「交通費の入力」で月ごとに直せます。直した月は予定を作り直しても上書きしません）。</p>
         <label><input type="checkbox" checked={edit.commute_allowance} onChange={(e) => setEdit({ ...edit, commute_allowance: e.target.checked })} /> 通勤手当の対象</label>
         {error && <div className="works-error">{error}</div>}
         <p className="ui-note" style={{ margin: 0 }}>同じ適用開始日がすでにあれば上書きします。</p>
@@ -307,6 +337,8 @@ function Schedules({ staff, patterns, sites, onDone }) {
           <div className="works-muted" style={{ marginTop: 8 }}>
             {s.break_overrides?.length ? `例外休憩: ${s.break_overrides.map((o) => `${WEEKDAYS[o.dow]} ${o.start}〜${o.end}`).join('、')}　` : ''}
             {s.holiday_work ? '祝日も勤務　' : ''}
+            {s.holiday_weekdays?.length ? `休日勤務扱い: ${s.holiday_weekdays.map((d) => WEEKDAYS[d]).join('・')}　` : ''}
+            {s.monthly_transport_fee ? `月額の交通費 ${Number(s.monthly_transport_fee).toLocaleString('ja-JP')}円　` : ''}
             {staff.closed_day_work ? '休館日も勤務　' : ''}
             {s.commute_allowance ? '通勤手当あり' : ''}
           </div>

@@ -44,17 +44,18 @@ export default function ActualEditor({ shift, onSaved, compact = false, proxy = 
       <div className="works-actual-row">
         <label>
           <span>出勤</span>
-          <TimeInput className="ui-input" value={start} onChange={setStart} aria-label="出勤の時刻" />
+          <TimeInput className="ui-input" value={start} onChange={setStart} selectOnFocus aria-label="出勤の時刻" />
         </label>
         <span className="works-actual-sep">〜</span>
         <label>
           <span>退勤</span>
-          <TimeInput className="ui-input" value={end} onChange={setEnd} aria-label="退勤の時刻" />
+          <TimeInput className="ui-input" value={end} onChange={setEnd} selectOnFocus aria-label="退勤の時刻" />
         </label>
         <button type="button" className="btn-plain works-asplan" disabled={busy} onClick={asPlanned} title={`予定の時刻（${shift.plan_start}〜${shift.plan_end}）を入れて保存します`}>
           ←予定通り
         </button>
       </div>
+      <TimeHint />
       {proxy && (
         <label className="ui-field works-actual-reason">
           <span>代理入力理由（スマートフォンなし・打刻忘れなど）</span>
@@ -68,4 +69,9 @@ export default function ActualEditor({ shift, onSaved, compact = false, proxy = 
       {error && <div className="works-error">{error}</div>}
     </div>
   )
+}
+
+// 時刻の入力例（2026-12-08 依頼元の要望。時刻の欄のそばに出す）
+export function TimeHint() {
+  return <div className="works-time-hint">時刻の入力例：9:00 は「900」、18:30 は「1830」と入力します</div>
 }

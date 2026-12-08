@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
 
-// 日別の交通費の合計（円）。days: { [日付]: { transport_fee, transport_note } }
-export function transportTotal(days = {}) {
-  return Object.values(days || {}).reduce((a, d) => a + (d.transport_fee || 0), 0)
+// その月の交通費（円）= 月額分（定期代など。2026-12-08）+ 日別の合計。
+//   days: { [日付]: { transport_fee, transport_note } }、monthFare: { transport_fee } | undefined
+export function transportTotal(days = {}, monthFare = null) {
+  return (monthFare?.transport_fee || 0) + Object.values(days || {}).reduce((a, d) => a + (d.transport_fee || 0), 0)
 }
 
 // そのスタッフの過去の交通費・補足（入力欄の候補。<datalist> で出す。2026-12-02 依頼元の要望）

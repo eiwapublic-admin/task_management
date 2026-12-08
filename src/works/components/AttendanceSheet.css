@@ -165,8 +165,8 @@ body.pdf-capture-mode .att-sheet {
 .att-c-start { width: 9.7mm; text-align: right; }
 .att-c-end { width: 9.1mm; text-align: right; }
 .att-c-normal { width: 10.2mm; text-align: right; }
-.att-c-over { width: 9.5mm; }
-.att-c-hol { width: 9.6mm; }
+.att-c-over { width: 9.5mm; text-align: right; }
+.att-c-hol { width: 9.6mm; text-align: right; }
 .att-c-work { width: 34.5mm; }
 .att-c-fare { width: 14mm; border-left-width: 0.4mm; border-left-color: #aaa; border-right: 0.2mm solid #c9c9c9; }
 
