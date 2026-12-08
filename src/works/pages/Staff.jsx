@@ -92,10 +92,9 @@ function StaffDetail({ value, patterns, sites, onClose, onDone }) {
       {/* タブだと気づきにくいとの依頼元の要望（2026-12-08）で、画面幅いっぱいの大きなタブにして説明を添える */}
       {!isNew && (
         <div className="works-tabs" role="tablist">
-          {[['basic', '基本情報', '氏名・入社日・入力方法・招待'], ['schedule', '勤務体系', '曜日ごとの出勤・休日扱い・交通費']].map(([k, label, sub]) => (
+          {[['basic', '基本情報'], ['schedule', '勤務体系']].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={`works-tab ${tab === k ? 'is-active' : ''}`} onClick={() => setTab(k)}>
               <span className="works-tab-label">{label}</span>
-              <span className="works-tab-sub">{sub}</span>
             </button>
           ))}
         </div>
@@ -189,6 +188,7 @@ const emptySchedule = () => ({
   monthly_transport_fee: '',
   weekday_transport_fees: [null, null, null, null, null, null, null, null, null],
   special_patterns: {},
+  weekday_site_ids: [null, null, null, null, null, null, null, null, null],
 })
 
 // 勤務体系の行: 日〜土・祝日・休館日（2026-12-08。番号は worker/lib/works/plans.js の dayRule と同じ）
@@ -239,9 +239,10 @@ function Schedules({ staff, patterns, sites, onDone }) {
   if (edit) {
     return (
       <>
-        <div className="works-grid-2">
-          <label className="ui-field"><span>適用開始日</span><input className="ui-input" type="date" value={edit.valid_from} onChange={(e) => setEdit({ ...edit, valid_from: e.target.value })} /></label>
-          <label className="ui-field">
+        <div className="works-sched-top">
+          <label className="ui-field works-sched-from"><span>適用開始日</span><input className="ui-input" type="date" value={edit.valid_from} onChange={(e) => setEdit({ ...edit, valid_from: e.target.value })} /></label>
+          <label className="works-sched-perfect"><input type="checkbox" checked={perfect} onChange={(e) => setPerfect(e.target.checked)} /> 皆勤手当の対象</label>
+          <label className="ui-field works-sched-main">
             <span>主な現場</span>
             <select className="ui-select" value={edit.main_site_id || ''} onChange={(e) => setEdit({ ...edit, main_site_id: e.target.value })}>
               <option value="">（なし）</option>
@@ -269,6 +270,25 @@ function Schedules({ staff, patterns, sites, onDone }) {
             </div>
           ))}
           <div className="works-sched-cell works-sched-note">定期代など</div>
+
+          <div className="works-sched-head" role="columnheader">勤務場所（例外）</div>
+          {SLOTS.map((sl) => {
+            const ids = edit.weekday_site_ids || []
+            return (
+              <div key={`s${sl.i}`} className="works-sched-cell">
+                <select
+                  className="ui-select"
+                  value={ids[sl.i] || ''}
+                  onChange={(e) => setEdit({ ...edit, weekday_site_ids: Array.from({ length: 9 }, (_, j) => (j === sl.i ? e.target.value || null : ids[j] || null)) })}
+                  aria-label={`${sl.label}の勤務場所`}
+                >
+                  <option value="">（主な現場）</option>
+                  {sites.filter((x) => x.active || x.id === ids[sl.i]).map((x) => <option key={x.id} value={x.id}>{x.code} {x.name}</option>)}
+                </select>
+              </div>
+            )
+          })}
+          <div className="works-sched-cell" />
 
           <div className="works-sched-head is-red" role="columnheader">休日勤務</div>
           {SLOTS.map((sl) => (
@@ -305,7 +325,6 @@ function Schedules({ staff, patterns, sites, onDone }) {
         </div>
         <p className="ui-note works-holiday-note" style={{ margin: 0 }}>＊休日勤務：休日勤務扱いとする曜日にチェックを入れてください。</p>
         <p className="ui-note" style={{ margin: 0 }}>＊交通費は曜日別、または月額で入力してください。</p>
-        <label><input type="checkbox" checked={perfect} onChange={(e) => setPerfect(e.target.checked)} /> 皆勤手当の対象（スタッフごとの設定で、どの適用開始日でも共通です）</label>
         <div className="ui-label">例外の休憩（曜日ごと。通常は設定の休憩時間帯を使います）</div>
         {edit.break_overrides.map((o, i) => (
           <div key={i} className="works-row-actions">
@@ -358,6 +377,7 @@ function Schedules({ staff, patterns, sites, onDone }) {
               return (
                 <div key={sl.label}>
                   <strong>{sl.label}</strong> {v === 'weekday' ? '曜日どおり' : patternName(v) || <span className="works-muted">休み</span>}
+                  {s.weekday_site_ids?.[sl.i] ? <span className="works-muted"> ＠{siteName(s.weekday_site_ids[sl.i])}</span> : null}
                   {(s.holiday_weekdays || []).map(Number).includes(sl.i) && <span className="works-holiday-check"> 休日勤務</span>}
                   {s.weekday_transport_fees?.[sl.i] ? <span className="works-muted"> 交通費 {Number(s.weekday_transport_fees[sl.i]).toLocaleString('ja-JP')}円</span> : null}
                 </div>

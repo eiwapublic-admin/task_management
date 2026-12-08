@@ -34,7 +34,7 @@ export default function Sites() {
     <>
       <div className="works-sticky works-head">
         <div className="works-row-actions" />
-        <AddButton label="新しい現場" onClick={() => setEdit({ code: '', name: '', detail: '', address: '', lat: '', lng: '', radius_m: 300, active: true })} />
+        <AddButton label="新しい現場" onClick={() => setEdit({ code: '', name: '', detail: '', address: '', lat: '', lng: '', radius_m: '', active: true })} />
       </div>
       {error && <p className="works-error">{error}</p>}
       {qrError && <p className="works-error">{qrError}</p>}
@@ -48,7 +48,7 @@ export default function Sites() {
               <tr key={s.id} onClick={() => setEdit({ ...s, lat: s.lat ?? '', lng: s.lng ?? '' })}>
                 <KeyCell name={s.name} code={s.code} />
                 <td>{s.detail}</td>
-                <td>{s.lat != null && s.lng != null ? `登録済み（${s.radius_m}m）` : <span className="works-muted">未登録</span>}</td>
+                <td>{s.lat != null && s.lng != null ? `登録済み（${s.radius_m ?? 300}m）` : <span className="works-muted">未登録</span>}</td>
                 <td>{s.has_qr ? `発行済み（${new Date(s.qr_issued_at).toLocaleDateString('ja-JP')}）` : <span className="works-muted">未発行</span>}</td>
                 <td>{s.active ? '使用中' : <span className="ui-badge">停止</span>}</td>
                 <td onClick={(e) => e.stopPropagation()}>
@@ -98,7 +98,7 @@ function SiteForm({ value, onClose, onSaved }) {
       <div className="ui-field-row">
         <label className="ui-field"><span>緯度</span><input className="ui-input" inputMode="decimal" value={v.lat} onChange={set('lat')} /></label>
         <label className="ui-field"><span>経度</span><input className="ui-input" inputMode="decimal" value={v.lng} onChange={set('lng')} /></label>
-        <label className="ui-field"><span>許容距離（m）</span><input className="ui-input" inputMode="numeric" value={v.radius_m} onChange={set('radius_m')} /></label>
+        <label className="ui-field"><span>許容距離（m・省略可）</span><input className="ui-input" inputMode="numeric" value={v.radius_m ?? ''} placeholder="300" onChange={set('radius_m')} /></label>
       </div>
       <p className="ui-note">緯度・経度は、地図アプリで現場を長押しすると表示される数字を貼り付けます。QR 打刻（Phase 3）で、打刻した場所がこの距離の内側かを確かめます。</p>
       <label><input type="checkbox" checked={v.active} onChange={set('active')} /> 使用中</label>

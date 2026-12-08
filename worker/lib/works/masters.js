@@ -42,7 +42,8 @@ const SCHEMAS = {
     address: str,
     lat: (v) => (v === '' || v == null ? null : Number(v)),
     lng: (v) => (v === '' || v == null ? null : Number(v)),
-    radius_m: (v) => { const n = Number(v); if (!Number.isInteger(n) || n < 10 || n > 5000) throw new Error('許容距離は 10〜5000m で入力してください'); return n },
+    // 許容距離は空欄可（2026-12-08。空欄は位置のチェックで既定の 300m）
+    radius_m: (v) => { if (v === '' || v == null) return null; const n = Number(v); if (!Number.isInteger(n) || n < 10 || n > 5000) throw new Error('許容距離は 10〜5000m で入力してください'); return n },
     active: (v) => !!v,
   },
 }
@@ -172,6 +173,9 @@ export async function handleSchedules(req) {
     if (rawFee !== '' && (!/^\d+$/.test(rawFee) || Number(rawFee) > 1000000)) return json({ error: '月額の交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
     const fee = rawFee === '' || Number(rawFee) === 0 ? null : Number(rawFee)
     const wfees = []
+    // 行ごとの例外の勤務場所（日〜土・祝日・休館日の 9 要素。null は主な現場。2026-12-08）
+    const siteIds = Array.from({ length: 9 }, (_, i) => (Array.isArray(b.weekday_site_ids) ? b.weekday_site_ids[i] : null) || null)
+    if (siteIds.some((v) => v && !UUID_RE.test(v))) return json({ error: '曜日別の勤務場所が正しくありません' }, 400)
     // 祝日・休館日の行の出勤パターン（null = 休み、'weekday' = 曜日どおり、uuid）
     const special = {}
     for (const k of ['holiday', 'closed']) {
@@ -194,6 +198,7 @@ export async function handleSchedules(req) {
       // 0〜6 = 日〜土、7 = 祝日、8 = 休館日（plans.js の dayRule）
       holiday_weekdays: [...new Set((Array.isArray(b.holiday_weekdays) ? b.holiday_weekdays : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 8))].sort(),
       special_patterns: special,
+      weekday_site_ids: siteIds,
       monthly_transport_fee: fee,
       // 曜日ごとの交通費（円。日〜土・祝日・休館日の 9 要素、null はなし）。予定を作るとき日ごとの交通費に入れる（2026-12-08）
       weekday_transport_fees: wfees,

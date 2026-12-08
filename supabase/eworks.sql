@@ -566,3 +566,11 @@ update works_staff_schedules sc
          'closed',  case when st.closed_day_work then 'weekday' end))
   from works_staff st
  where st.id = sc.staff_id and sc.special_patterns = '{}'::jsonb and (sc.holiday_work or st.closed_day_work);
+
+-- =============================================================================
+-- 曜日別の勤務場所・現場の許容距離を空欄可に（2026-12-08 依頼元の要望）
+--   weekday_site_ids: 行ごと（日〜土・祝日・休館日の 9 要素）の例外の勤務場所。null は主な現場。予定を作るときに優先する
+--   works_sites.radius_m: 空欄可（位置のチェックでは既定の 300m）
+-- =============================================================================
+alter table works_staff_schedules add column if not exists weekday_site_ids uuid[] not null default array[null,null,null,null,null,null,null,null,null]::uuid[];
+alter table works_sites alter column radius_m drop not null;

@@ -1503,7 +1503,7 @@
 /* 勤務体系の曜日別の設定（2026-12-08）: 1 行 = 曜日・祝日・休館日。DOM は列ごとに並べ、タブキーが縦に進むようにする */
 .works-sched-grid {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1fr) 5em 8em;
+  grid-template-columns: 4.5em minmax(0, 1.3fr) minmax(0, 1fr) 5em 7em;
   grid-template-rows: repeat(11, auto);
   grid-auto-flow: column;
   border: 1px solid var(--border-strong);
@@ -1537,7 +1537,16 @@
 .works-holiday-box { width: 20px; height: 20px; accent-color: #c0392b; }
 .works-week-9 { grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); }
 @media (max-width: 640px) {
-  .works-sched-grid { grid-template-columns: 3.5em minmax(0, 1fr) 3.8em 5.5em; }
+  .works-sched-grid { grid-template-columns: 3em minmax(0, 1fr) minmax(0, 1fr) 3.4em 4.8em; }
   .works-sched-grid > * { padding: 4px; }
   .works-sched-head { font-size: var(--fs-xs); }
 }
+
+/* スタッフ詳細のタブを 1 行・低く（2026-12-08） */
+.works-tab { padding: 6px 8px; }
+.works-tab-label { font-size: 1em; }
+/* 勤務体系の上段: 適用開始日（狭く）・皆勤手当の対象・主な現場 */
+.works-sched-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.works-sched-from { flex: 0 0 11em; }
+.works-sched-perfect { flex: 0 0 auto; padding-bottom: 10px; white-space: nowrap; }
+.works-sched-main { flex: 1 1 14em; min-width: 0; }
