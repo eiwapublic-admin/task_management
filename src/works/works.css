@@ -1420,3 +1420,66 @@
 }
 .works-tab-label { font-size: 1.1em; font-weight: 700; }
 .works-tab-sub { font-size: var(--fs-xs); opacity: 0.85; }
+
+/* 勤務一覧（2026-12-08）: 選択のチェック、皆勤、有休の当月 */
+.works-pick { width: 32px; }
+.works-pick input { width: 18px; height: 18px; }
+.works-perfect { color: #1e6b34; font-weight: 700; }
+.works-leave-month { color: #c0392b; font-weight: 700; }
+.works-sub-head { font-size: var(--fs-xs); font-weight: 400; }
+.ui-table .works-pick {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 36px;
+  width: 36px;
+  max-width: 36px;
+  padding-left: 4px;
+  padding-right: 4px;
+  background: var(--bg-surface);
+}
+.ui-table thead th.works-pick,
+.ui-table tfoot th.works-pick { z-index: 3; }
+.works-monthly .works-key { left: 36px; }
+
+/* 日の詳細: 当月のまとめ（2026-12-08） */
+.works-month-totals {
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+.works-month-totals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+.works-month-totals-grid > div > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px dotted var(--border-strong);
+}
+.works-month-totals-grid span { color: var(--text-muted); }
+
+/* 勤務体系: 曜日の下の「休日勤務」（赤字）と交通費（2026-12-08） */
+.works-week-day { display: flex; flex-direction: column; gap: 4px; }
+.works-holiday-check {
+  color: #c0392b;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.works-week-fare { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-muted); }
+.works-week-fare .ui-input { text-align: right; }
+.works-holiday-note { color: #c0392b; }
+@media (max-width: 640px) {
+  .works-week > .works-week-day { flex-wrap: wrap; }
+  .works-week-day > .ui-field { flex: 1 1 100%; flex-direction: row; align-items: center; gap: 10px; }
+  .works-week-day > .ui-field > span { flex: 0 0 1.6em; font-weight: 700; }
+  .works-week-day > .ui-field > .ui-select { flex: 1 1 auto; min-width: 0; }
+  .works-week-fare { flex-direction: row; align-items: center; gap: 6px; }
+  .works-week-fare .ui-input { width: 7em; }
+}

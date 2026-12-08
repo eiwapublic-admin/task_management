@@ -534,3 +534,19 @@ begin
     execute format('revoke all on %I from anon, authenticated', t);
   end loop;
 end $$;
+
+-- =============================================================================
+-- 皆勤手当・曜日別の交通費（2026-12-08 依頼元の要望）
+--   ・works_staff.perfect_attendance: 皆勤手当の対象（スタッフごと）
+--   ・works_settings.perfect_attendance_amount: 皆勤手当の金額（円。既定 3,000）
+--   ・works_months.perfect_attendance: その月の皆勤を固定する値（null は自動: 予定の日数 ≦ 実績の日数でオン）。
+--       FileMaker から移した月はここに FileMaker の皆勤を入れる
+--   ・works_staff_schedules.weekday_transport_fees: 曜日ごとの交通費（円。日〜土の 7 要素、null はなし）。
+--       予定を作るとき、日ごとの交通費（works_days）に入れる
+--   ・works_days.transport_auto: 曜日別の金額から自動で入れた行（予定の作り直しで入れ直す。手で直すと false）
+-- =============================================================================
+alter table works_staff add column if not exists perfect_attendance boolean not null default false;
+alter table works_settings add column if not exists perfect_attendance_amount integer not null default 3000 check (perfect_attendance_amount between 0 and 1000000);
+alter table works_months add column if not exists perfect_attendance boolean;
+alter table works_staff_schedules add column if not exists weekday_transport_fees integer[] not null default array[null,null,null,null,null,null,null]::integer[];
+alter table works_days add column if not exists transport_auto boolean not null default false;

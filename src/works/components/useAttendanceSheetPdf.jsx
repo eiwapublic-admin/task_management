@@ -11,6 +11,7 @@ import { api, getToken } from '../lib/api.js'
 //   データを読む → 画面外に A4 のシートを並べる → 1 枚ずつ html2canvas で撮って jsPDF の 1 ページに →
 //   サーバーに一時保存して、タスク管理と同じプレビュー画面（AttachmentPreview：共有・ダウンロード・プリント）で開く。
 //   target: スタッフの id（1 人分）または 'proxy'（入力方法が「管理者が代理入力」の全員分）
+//   openMany(months, staffIds): 選んだスタッフ × 月（過去 N か月分）を 1 つの PDF に（勤務一覧の一括出力。2026-12-08）
 async function createPreviewUrl(blob, filename) {
   const res = await fetch('/api/works/pdf-preview?kind=attendance', {
     method: 'POST',
@@ -22,7 +23,8 @@ async function createPreviewUrl(blob, filename) {
   return `/api/works/pdf-preview?${new URLSearchParams({ token: data.token, filename })}`
 }
 
-function sheetFilename(month, sheets) {
+function sheetFilename(month, sheets, months = null) {
+  if (months && months.length > 1) return `出勤簿_${months[0].replace('-', '')}-${months[months.length - 1].replace('-', '')}_${sheets.length}枚.pdf`
   const ym = month.replace('-', '')
   if (sheets.length === 1) return `出勤簿_${ym}_${sheets[0].staff.code}_${sheets[0].staff.name.replace(/\s+/g, '')}.pdf`
   return `出勤簿_${ym}_代理入力_${sheets.length}名.pdf`
@@ -37,14 +39,26 @@ export default function useAttendanceSheetPdf() {
   const [data, setData] = useState(null)
   const sheetRef = useRef(null)
 
-  async function open(month, target) {
+  const open = (month, target) => run([month], target)
+  const openMany = (months, staffIds) => run(months, null, staffIds)
+
+  async function run(months, target, staffIds = null) {
     setBusy(true)
     setError('')
     try {
-      const d = await api(`/api/works/attendance-sheet?${new URLSearchParams({ month, staff_id: target })}`)
-      if (!d.sheets.length) {
+      const month = months[months.length - 1]
+      // 月ごとに読み、スタッフ順・月の古い順に並べる（シートごとに月を持たせる）
+      const parts = await Promise.all(
+        months.map((m) => api(`/api/works/attendance-sheet?${new URLSearchParams(staffIds ? { month: m, staff_ids: staffIds.join(',') } : { month: m, staff_id: target })}`))
+      )
+      const sheets = []
+      for (const p of parts) for (const sh of p.sheets) sheets.push({ ...sh, month: p.month, holidays: p.holidays, company_holidays: p.company_holidays })
+      const order = new Map((staffIds || []).map((id, i) => [id, i]))
+      sheets.sort((a, b) => (order.get(a.staff.id) ?? 0) - (order.get(b.staff.id) ?? 0) || a.staff.code.localeCompare(b.staff.code) || a.month.localeCompare(b.month))
+      if (!sheets.length) {
         throw new Error(target === 'proxy' ? '入力方法が「管理者が代理入力」のスタッフがいません（スタッフの画面で設定できます）' : 'スタッフが見つかりません')
       }
+      const d = { month, sheets }
       setData(d)
       await nextFrame()
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
@@ -55,13 +69,15 @@ export default function useAttendanceSheetPdf() {
         if (pages.length !== d.sheets.length) throw new Error('シートの準備に失敗しました')
         // Safari の「プリント」で上へずれるのを補正したプレビュー用 PDF も一緒に作る（lib/printablePdf.js）
         const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
+        // 人数が多いとファイルが大きくなるので JPEG にする（保存先の上限 10MB）。枚数が多いときは解像度を少し下げる
+        const scale = pages.length > 24 ? 1.6 : pages.length > 10 ? 2 : 2.5
+        const quality = pages.length > 24 ? 0.8 : 0.9
         for (let i = 0; i < pages.length; i++) {
-          // 人数が多いとファイルが大きくなるので JPEG にする（保存先の上限 10MB）
-          const canvas = await html2canvas(pages[i], { scale: 2.5, backgroundColor: '#ffffff' })
+          const canvas = await html2canvas(pages[i], { scale, backgroundColor: '#ffffff' })
           if (i > 0) pdf.addPage()
-          pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
+          pdf.addImage(canvas.toDataURL('image/jpeg', quality), 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
         }
-        const filename = sheetFilename(month, d.sheets)
+        const filename = sheetFilename(month, d.sheets, months)
         const blob = pdf.output('blob')
         setPreview({ filename, blob, url: await createPreviewUrl(pdf.printBlob(), filename) })
       } finally {
@@ -79,7 +95,7 @@ export default function useAttendanceSheetPdf() {
     ? createPortal(
         <div ref={sheetRef}>
           {data.sheets.map((s) => (
-            <AttendanceSheet key={s.staff.id} month={data.month} sheet={s} holidays={data.holidays} companyHolidays={data.company_holidays} />
+            <AttendanceSheet key={`${s.staff.id}-${s.month}`} month={s.month} sheet={s} holidays={s.holidays} companyHolidays={s.company_holidays} />
           ))}
         </div>,
         document.body,
@@ -101,5 +117,5 @@ export default function useAttendanceSheetPdf() {
     </>
   )
 
-  return { busy, error, open, ui }
+  return { busy, error, open, openMany, ui }
 }

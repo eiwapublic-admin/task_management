@@ -23,6 +23,7 @@ const SCHEMAS = {
     status: (v) => { if (!['active', 'leave', 'retired'].includes(v)) throw new Error('在籍状態が正しくありません'); return v },
     default_pattern_id: (v) => { const s = str(v); if (s && !UUID_RE.test(s)) throw new Error('出退勤パターンが正しくありません'); return s },
     closed_day_work: (v) => !!v,
+    perfect_attendance: (v) => !!v, // 皆勤手当の対象（2026-12-08）
     punch_method: (v) => { if (!['qr', 'self', 'proxy'].includes(v)) throw new Error('出退勤の入力方法が正しくありません'); return v },
     report_name: str,
     note: str,
@@ -170,6 +171,12 @@ export async function handleSchedules(req) {
     const rawFee = String(b.monthly_transport_fee ?? '').replace(/[,，円¥￥\s]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     if (rawFee !== '' && (!/^\d+$/.test(rawFee) || Number(rawFee) > 1000000)) return json({ error: '月額の交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
     const fee = rawFee === '' || Number(rawFee) === 0 ? null : Number(rawFee)
+    const wfees = []
+    for (let i = 0; i < 7; i++) {
+      const raw = String((Array.isArray(b.weekday_transport_fees) ? b.weekday_transport_fees[i] : '') ?? '').replace(/[,，円¥￥\s]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      if (raw !== '' && (!/^\d+$/.test(raw) || Number(raw) > 1000000)) return json({ error: '曜日ごとの交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
+      wfees.push(raw === '' || Number(raw) === 0 ? null : Number(raw))
+    }
     const row = {
       staff_id: b.staff_id,
       valid_from: b.valid_from,
@@ -181,6 +188,8 @@ export async function handleSchedules(req) {
       // 予定は作るが休日時間として数える曜日（0=日〜6=土。2026-12-08）
       holiday_weekdays: [...new Set((Array.isArray(b.holiday_weekdays) ? b.holiday_weekdays : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort(),
       monthly_transport_fee: fee,
+      // 曜日ごとの交通費（円。日〜土の 7 要素、null はなし）。予定を作るとき日ごとの交通費に入れる（2026-12-08）
+      weekday_transport_fees: wfees,
       updated_at: new Date().toISOString(),
     }
     const { data, error: e } = await supabase.from('works_staff_schedules').upsert(row, { onConflict: 'staff_id,valid_from' }).select('*').single()
@@ -233,7 +242,11 @@ export async function handleSettings(req) {
     // 労務管理者（スタッフの id。2026-11-25）
     const managers = [...new Set((Array.isArray(b.labor_manager_ids) ? b.labor_manager_ids : []).map(String))]
     if (managers.length > 20 || managers.some((id) => !UUID_RE.test(id))) return json({ error: '労務管理者の指定が正しくありません' }, 400)
+    // 皆勤手当の金額（円。2026-12-08）
+    const perfectAmount = b.perfect_attendance_amount === undefined ? undefined : Number(b.perfect_attendance_amount)
+    if (perfectAmount !== undefined && !(Number.isInteger(perfectAmount) && perfectAmount >= 0 && perfectAmount <= 1000000)) return json({ error: '皆勤手当の金額は 0〜1,000,000 の整数（円）で入力してください' }, 400)
     const row = {
+      ...(perfectAmount !== undefined ? { perfect_attendance_amount: perfectAmount } : {}),
       labor_manager_ids: managers,
       alert_rules: rules,
       alerts_from: b.alerts_from || null,

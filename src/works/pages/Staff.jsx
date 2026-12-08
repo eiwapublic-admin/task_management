@@ -190,10 +190,12 @@ const emptySchedule = () => ({
   commute_allowance: false,
   holiday_weekdays: [],
   monthly_transport_fee: '',
+  weekday_transport_fees: [null, null, null, null, null, null, null],
 })
 
 function Schedules({ staff, patterns, sites, onDone }) {
   const [closedDayWork, setClosedDayWork] = useState(!!staff.closed_day_work)
+  const [perfect, setPerfect] = useState(!!staff.perfect_attendance)
   const path = `/api/works/schedules?staff_id=${staff.id}`
   const [items, setItems] = useState(null)
   const [edit, setEdit] = useState(null)
@@ -210,8 +212,9 @@ function Schedules({ staff, patterns, sites, onDone }) {
     try {
       await api('/api/works/schedules', { method: 'POST', body: { ...edit, staff_id: staff.id } })
       // 「休館日も勤務する」はスタッフごとの設定（勤務体系の適用開始日には左右されない）
-      if (closedDayWork !== !!staff.closed_day_work) {
-        await api('/api/works/staff', { method: 'PATCH', body: { id: staff.id, closed_day_work: closedDayWork } })
+      // 「皆勤手当の対象」もスタッフごとの設定（2026-12-08）
+      if (closedDayWork !== !!staff.closed_day_work || perfect !== !!staff.perfect_attendance) {
+        await api('/api/works/staff', { method: 'PATCH', body: { id: staff.id, closed_day_work: closedDayWork, perfect_attendance: perfect } })
       }
       onDone()
     } catch (e) {
@@ -243,16 +246,43 @@ function Schedules({ staff, patterns, sites, onDone }) {
         </div>
         <div className="ui-label">曜日ごとの出勤パターン（空欄は休み）</div>
         <div className="works-week">
-          {WEEKDAYS.map((w, i) => (
-            <label key={w} className="ui-field">
-              <span>{w}</span>
-              <select className="ui-select" value={edit.weekday_pattern_ids[i] || ''} onChange={(e) => setDay(i, e.target.value)}>
-                <option value="">休み</option>
-                {patterns.filter((p) => p.active || p.id === edit.weekday_pattern_ids[i]).map((p) => <option key={p.id} value={p.id}>{patternLabel(p)}</option>)}
-              </select>
-            </label>
-          ))}
+          {WEEKDAYS.map((w, i) => {
+            const hol = (edit.holiday_weekdays || []).map(Number).includes(i)
+            const fees = edit.weekday_transport_fees || []
+            return (
+              <div key={w} className="ui-field works-week-day">
+                <label className="ui-field">
+                  <span>{w}</span>
+                  <select className="ui-select" value={edit.weekday_pattern_ids[i] || ''} onChange={(e) => setDay(i, e.target.value)}>
+                    <option value="">休み</option>
+                    {patterns.filter((p) => p.active || p.id === edit.weekday_pattern_ids[i]).map((p) => <option key={p.id} value={p.id}>{patternLabel(p)}</option>)}
+                  </select>
+                </label>
+                <label className="works-holiday-check">
+                  <input
+                    type="checkbox"
+                    checked={hol}
+                    onChange={(e) => setEdit({ ...edit, holiday_weekdays: e.target.checked ? [...(edit.holiday_weekdays || []), i] : (edit.holiday_weekdays || []).filter((d) => Number(d) !== i) })}
+                  />{' '}
+                  休日勤務
+                </label>
+                <label className="works-week-fare">
+                  <span>交通費</span>
+                  <input
+                    className="ui-input"
+                    inputMode="numeric"
+                    placeholder="円"
+                    value={fees[i] ?? ''}
+                    onChange={(e) => setEdit({ ...edit, weekday_transport_fees: Array.from({ length: 7 }, (_, j) => (j === i ? e.target.value : fees[j] ?? null)) })}
+                    aria-label={`${w}曜日の交通費（円）`}
+                  />
+                </label>
+              </div>
+            )
+          })}
         </div>
+        <p className="ui-note works-holiday-note" style={{ margin: 0 }}>＊休日勤務：休日勤務扱いとする曜日にチェックを入れてください。</p>
+        <p className="ui-note" style={{ margin: 0 }}>交通費：その曜日に勤務するときの交通費（円）。予定を作るとき、日ごとの交通費に入ります（手で入れた・直した日は上書きしません）。定期代などの月額は下の「月額の交通費」へ。</p>
         <div className="ui-label">例外の休憩（曜日ごと。通常は設定の休憩時間帯を使います）</div>
         {edit.break_overrides.map((o, i) => (
           <div key={i} className="works-row-actions">
@@ -273,23 +303,6 @@ function Schedules({ staff, patterns, sites, onDone }) {
           <label><input type="checkbox" checked={closedDayWork} onChange={(e) => setClosedDayWork(e.target.checked)} /> 休館日も勤務する</label>
         </div>
         <p className="ui-note" style={{ margin: 0 }}>休館日も勤務するをオンにすると、日報カレンダーの休館日にも予定を作ります（スタッフごとの設定で、どの適用開始日でも共通です）。</p>
-        <div className="ui-label">休日勤務扱いにする曜日（予定は作りますが、その日の勤務時間は休日時間として数えます）</div>
-        <div className="works-check-row">
-          {WEEKDAYS.map((w, i) => {
-            const on = (edit.holiday_weekdays || []).map(Number).includes(i)
-            return (
-              <label key={w}>
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={(e) => setEdit({ ...edit, holiday_weekdays: e.target.checked ? [...(edit.holiday_weekdays || []), i] : (edit.holiday_weekdays || []).filter((d) => Number(d) !== i) })}
-                />{' '}
-                {w}
-              </label>
-            )
-          })}
-        </div>
-        <p className="ui-note" style={{ margin: 0 }}>例: 土曜も出勤するが、土曜は休日勤務として扱う人は「土」にチェック。出勤パターンが「休み」の曜日・祝日・休館日の勤務は、チェックしなくても休日時間になります。</p>
         <div className="works-row-actions" style={{ margin: 0 }}>
           <label className="ui-field" style={{ maxWidth: '16em' }}>
             <span>月額の交通費（定期代など。円）</span>
@@ -298,6 +311,7 @@ function Schedules({ staff, patterns, sites, onDone }) {
         </div>
         <p className="ui-note" style={{ margin: 0 }}>月額を入れると、予定を作るときにその月の交通費として自動で入ります（スタッフ別の「交通費の入力」で月ごとに直せます。直した月は予定を作り直しても上書きしません）。</p>
         <label><input type="checkbox" checked={edit.commute_allowance} onChange={(e) => setEdit({ ...edit, commute_allowance: e.target.checked })} /> 通勤手当の対象</label>
+        <label><input type="checkbox" checked={perfect} onChange={(e) => setPerfect(e.target.checked)} /> 皆勤手当の対象（予定の日をすべて勤務した月に、設定の金額の皆勤手当が付きます。スタッフごとの設定で、どの適用開始日でも共通です）</label>
         {error && <div className="works-error">{error}</div>}
         <p className="ui-note" style={{ margin: 0 }}>同じ適用開始日がすでにあれば上書きします。</p>
         <ModalFoot>
@@ -339,6 +353,8 @@ function Schedules({ staff, patterns, sites, onDone }) {
             {s.holiday_work ? '祝日も勤務　' : ''}
             {s.holiday_weekdays?.length ? `休日勤務扱い: ${s.holiday_weekdays.map((d) => WEEKDAYS[d]).join('・')}　` : ''}
             {s.monthly_transport_fee ? `月額の交通費 ${Number(s.monthly_transport_fee).toLocaleString('ja-JP')}円　` : ''}
+            {s.weekday_transport_fees?.some((f) => f) ? `曜日別の交通費: ${s.weekday_transport_fees.map((f, i) => (f ? `${WEEKDAYS[i]} ${Number(f).toLocaleString('ja-JP')}円` : null)).filter(Boolean).join('・')}　` : ''}
+            {staff.perfect_attendance ? '皆勤手当の対象　' : ''}
             {staff.closed_day_work ? '休館日も勤務　' : ''}
             {s.commute_allowance ? '通勤手当あり' : ''}
           </div>

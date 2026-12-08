@@ -55,7 +55,7 @@ export async function handleDays(req) {
     if (fe) return json({ error: `${it.work_date}: ${fe}` }, 400)
     const note = String(it.transport_note || '').trim().slice(0, 200)
     if (fee == null && !note) deletes.push(it.work_date)
-    else upserts.push({ staff_id: b.staff_id, work_date: it.work_date, transport_fee: fee, transport_note: note || null, updated_by: ctx.user.id, updated_at: new Date().toISOString() })
+    else upserts.push({ staff_id: b.staff_id, work_date: it.work_date, transport_fee: fee, transport_note: note || null, transport_auto: false, updated_by: ctx.user.id, updated_at: new Date().toISOString() })
   }
   const supabase = getAdminClient()
   const { data: staff } = await supabase.from('works_staff').select('code, name').eq('id', b.staff_id).maybeSingle()
@@ -173,4 +173,28 @@ export async function applyMonthlyFares(supabase, month, fees) {
   if (!rows.length) return
   const { error: e } = await supabase.from('works_months').upsert(rows, { onConflict: 'staff_id,month' })
   if (e) console.error('works_months 月額の交通費の反映に失敗:', e.message)
+}
+
+// 予定の作成時に、勤務体系の曜日ごとの交通費を日ごとの交通費に入れる（2026-12-08）。
+//   fees: { [日付]: 金額 }（その月の予定の日のうち、曜日の金額がある日）。
+//   この月に自動で入れた行（transport_auto）は入れ直し、手で入れた・直した日はそのまま
+export async function applyWeekdayFares(supabase, staffId, month, fees) {
+  const { from, to } = monthRange(month)
+  const { data, error } = await supabase.from('works_days').select('work_date, transport_auto').eq('staff_id', staffId).gte('work_date', from).lte('work_date', to)
+  if (error) {
+    console.error('works_days 読み込み失敗:', error.message)
+    return
+  }
+  const manual = new Set((data || []).filter((r) => !r.transport_auto).map((r) => r.work_date))
+  const stale = (data || []).filter((r) => r.transport_auto && !fees[r.work_date]).map((r) => r.work_date)
+  if (stale.length) {
+    const { error: e } = await supabase.from('works_days').delete().eq('staff_id', staffId).eq('transport_auto', true).in('work_date', stale)
+    if (e) console.error('works_days 自動分の削除に失敗:', e.message)
+  }
+  const rows = Object.entries(fees)
+    .filter(([d]) => !manual.has(d))
+    .map(([d, fee]) => ({ staff_id: staffId, work_date: d, transport_fee: fee, transport_note: '曜日別（勤務体系）', transport_auto: true, updated_at: new Date().toISOString() }))
+  if (!rows.length) return
+  const { error: e } = await supabase.from('works_days').upsert(rows, { onConflict: 'staff_id,work_date' })
+  if (e) console.error('works_days 曜日別の交通費の反映に失敗:', e.message)
 }
