@@ -225,6 +225,26 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
   return { items, holidays, companyHolidays, settings }
 }
 
+// 勤務体系に登録した曜日別の交通費を、指定した日の分だけ求める { 日付: 円 }（「予定通り」で実績を入れたときに使う。2026-12-08）
+export async function scheduledFees(supabase, staffId, dates) {
+  if (!dates.length) return {}
+  const sorted = [...dates].sort()
+  const [{ data: schedules }, all, closed] = await Promise.all([
+    supabase.from('works_staff_schedules').select('*').eq('staff_id', staffId).order('valid_from'),
+    fetchHolidays().catch(() => ({})),
+    closedDaysInRange(supabase, sorted[0], sorted[sorted.length - 1]),
+  ])
+  const closedDays = new Set(closed)
+  const out = {}
+  for (const d of sorted) {
+    const sch = scheduleAt(schedules || [], d)
+    if (!sch) continue
+    const fee = dayRule(sch, d, { holidays: all, closedDays }).fee
+    if (fee) out[d] = Number(fee)
+  }
+  return out
+}
+
 // 予定を作る。staffIds を省くと在籍の全員
 export async function generateMonth(supabase, month, { staffIds = null, actor = null } = {}) {
   const { from, to } = monthRange(month)

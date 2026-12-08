@@ -202,7 +202,7 @@ export default function Monthly() {
                       >
                         {r.status === 'leave' && <span className="ui-badge is-warn" style={{ marginLeft: 6 }}>休職</span>}
                       </KeyCell>
-                      <td className="num works-nowrap">
+                      <td className="num works-nowrap" title={sm?.leave_days ? `有休・特休の ${sm.leave_days} 日は実績の日数に入れていません（皆勤の判定のため）` : undefined}>
                         {sm?.plan_days ? (
                           <><span className={monthOver && sm.actual_days < sm.plan_days ? 'works-diff' : ''}>{sm.actual_days}</span>/{sm.plan_days}</>
                         ) : (
