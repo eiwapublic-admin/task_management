@@ -111,7 +111,7 @@ async function pastInputs(staffId) {
 // 月額の交通費（2026-12-08 依頼元の要望。定期代の人が多いため 1 か月単位でも入れる）
 //   その月の交通費 = 月額分（works_months.transport_fee）+ 日別（works_days）の合計
 //   PUT /api/works/months { staff_id, month, transport_fee, transport_note } … 月額分を保存（管理者。空にすると消す）
-//   勤務体系の「月額の交通費」は、予定を作るときに applyMonthlyFares でその月に入れる（手で直した月は上書きしない）
+//   勤務体系の「月額の交通費」は、「この月の実績を予定通りに入力」のときに applyMonthlyFares でその月に入れる（手で直した月は上書きしない）
 // ---------------------------------------------------------------------------
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -151,15 +151,15 @@ export async function handleMonths(req) {
   return json({ ok: true })
 }
 
-// 予定の作成時に、勤務体系の月額の交通費をその月に入れる。fees: { [staff_id]: 金額 | null }
-//   行が無いか、前に自動で入れた行（transport_auto）だけを書き換える。手で直した月はそのまま
+// 勤務体系の月額の交通費をその月に入れる（「この月の実績を予定通りに入力」から。2026-12-08）。fees: { [staff_id]: 金額 | null }
+//   行が無いか、前に自動で入れた行（transport_auto）だけを書き換える。手で直した月はそのまま。入れた行を返す { staff_id: 行 }
 export async function applyMonthlyFares(supabase, month, fees) {
   const ids = Object.keys(fees)
-  if (!ids.length) return
+  if (!ids.length) return {}
   const { data, error } = await supabase.from('works_months').select('staff_id, transport_auto').eq('month', month).in('staff_id', ids)
   if (error) {
     console.error('works_months 読み込み失敗:', error.message)
-    return
+    return {}
   }
   const cur = new Map((data || []).map((r) => [r.staff_id, r]))
   const rows = []
@@ -170,31 +170,12 @@ export async function applyMonthlyFares(supabase, month, fees) {
     if (!r && !fee) continue
     rows.push({ staff_id: id, month, transport_fee: fee || null, transport_note: fee ? '定額（勤務体系）' : null, transport_auto: true, updated_at: new Date().toISOString() })
   }
-  if (!rows.length) return
+  if (!rows.length) return {}
   const { error: e } = await supabase.from('works_months').upsert(rows, { onConflict: 'staff_id,month' })
-  if (e) console.error('works_months 月額の交通費の反映に失敗:', e.message)
+  if (e) {
+    console.error('works_months 月額の交通費の反映に失敗:', e.message)
+    return {}
+  }
+  return Object.fromEntries(rows.map(({ staff_id, transport_fee, transport_note, transport_auto }) => [staff_id, { transport_fee, transport_note, transport_auto }]))
 }
 
-// 予定の作成時に、勤務体系の曜日ごとの交通費を日ごとの交通費に入れる（2026-12-08）。
-//   fees: { [日付]: 金額 }（その月の予定の日のうち、曜日の金額がある日）。
-//   この月に自動で入れた行（transport_auto）は入れ直し、手で入れた・直した日はそのまま
-export async function applyWeekdayFares(supabase, staffId, month, fees) {
-  const { from, to } = monthRange(month)
-  const { data, error } = await supabase.from('works_days').select('work_date, transport_auto').eq('staff_id', staffId).gte('work_date', from).lte('work_date', to)
-  if (error) {
-    console.error('works_days 読み込み失敗:', error.message)
-    return
-  }
-  const manual = new Set((data || []).filter((r) => !r.transport_auto).map((r) => r.work_date))
-  const stale = (data || []).filter((r) => r.transport_auto && !fees[r.work_date]).map((r) => r.work_date)
-  if (stale.length) {
-    const { error: e } = await supabase.from('works_days').delete().eq('staff_id', staffId).eq('transport_auto', true).in('work_date', stale)
-    if (e) console.error('works_days 自動分の削除に失敗:', e.message)
-  }
-  const rows = Object.entries(fees)
-    .filter(([d]) => !manual.has(d))
-    .map(([d, fee]) => ({ staff_id: staffId, work_date: d, transport_fee: fee, transport_note: '曜日別（勤務体系）', transport_auto: true, updated_at: new Date().toISOString() }))
-  if (!rows.length) return
-  const { error: e } = await supabase.from('works_days').upsert(rows, { onConflict: 'staff_id,work_date' })
-  if (e) console.error('works_days 曜日別の交通費の反映に失敗:', e.message)
-}
