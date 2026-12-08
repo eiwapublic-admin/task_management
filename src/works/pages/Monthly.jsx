@@ -89,14 +89,11 @@ export default function Monthly() {
     if (!targets.length) return window.alert('入力方法が「管理者が代理入力」のスタッフがいません')
     if (!window.confirm(`${monthLabel(month)}の、入力方法が「管理者が代理入力」のスタッフ ${targets.length} 名について、今日までの勤務で出勤・退勤が入っていない日に予定通りの時刻を入れます。\n入力済みの日はそのままです。よろしいですか？`)) return
     setBusy('fill')
-    let count = 0
     try {
-      for (const r of targets) {
-        const res = await api('/api/works/actuals/plan', { method: 'POST', body: { staff_id: r.id, month } })
-        count += res.count || 0
-      }
-      window.alert(`${targets.length} 名・${count} 日分を予定通りに入力しました`)
+      // 全員分を 1 回の通信でまとめて入れる（2026-12-08 速くするため）
+      const res = await api('/api/works/actuals/plan', { method: 'POST', body: { staff_ids: targets.map((r) => r.id), month } })
       load()
+      window.alert(`${targets.length} 名・${res.count || 0} 件を予定通りに入力しました`)
     } catch (e) {
       setError(e.message)
     } finally {
