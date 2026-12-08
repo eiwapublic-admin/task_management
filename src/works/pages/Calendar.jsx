@@ -552,7 +552,7 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
           </ModalFoot>
         </>
       )}
-      {staffId && staffId !== 'all' && !edit && <DayFare date={date} staffId={staffId} value={data.days?.[staffId]?.[date]} editable={editable} onSaved={onSaved} />}
+      {staffId && staffId !== 'all' && !edit && <DayFare key={`${date}-${data.days?.[staffId]?.[date]?.transport_fee ?? ''}-${data.days?.[staffId]?.[date]?.transport_note ?? ''}`} date={date} staffId={staffId} value={data.days?.[staffId]?.[date]} editable={editable} onSaved={onSaved} />}
       {staffId && staffId !== 'all' && !edit && <PunchLog date={date} staffId={staffId} editable={editable} version={logVersion} />}
       {error && <div className="works-error">{error}</div>}
     </Modal>
