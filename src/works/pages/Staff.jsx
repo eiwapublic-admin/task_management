@@ -52,7 +52,7 @@ export default function Staff() {
       {error && <p className="works-error">{error}</p>}
       <div className="ui-table-wrap works-scroll" ref={fillRef}>
         {/* PC では横スクロールしない幅に収める（2026-12-03）: 見出しを短く・余白を詰め、主な現場と日報の担当名は折り返す */}
-        <table className="ui-table works-clickable works-staff-table">
+        <table className="ui-table works-clickable works-staff-table works-master-table">
           <thead>
             <tr><th className="works-key">氏名</th><th>所属</th><th className="works-wrap">主な現場</th><th>出退勤</th><th>状態</th><th>アプリ</th></tr>
           </thead>

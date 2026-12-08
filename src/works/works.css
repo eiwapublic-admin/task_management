@@ -538,6 +538,8 @@
 .works-content .ui-table thead th.is-holiday { color: #ffd0d0; }
 .works-content .ui-table thead th.is-sat { color: #cfe3ff; }
 .works-content .ui-table thead th.is-company { color: #ffe7a8; }
+/* マスター画面（スタッフ・出勤パターン・現場）の一覧は見出しをグレーにして勤務管理の画面と見分ける */
+.works-content .works-master-table thead th { background: #5f6670; }
 
 /* 明細行は 1 行おきに色を変える */
 .works-content .ui-table tbody tr:nth-child(even) > td { background: #f4f1fa; }
