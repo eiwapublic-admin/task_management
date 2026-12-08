@@ -33,14 +33,12 @@ async function canInput(supabase, ctx, staffId) {
   return data?.punch_method === 'self'
 }
 
-// 勤務 1 件の実績を書き換え、変わった分を打刻の記録に残す
-export async function writeActual(supabase, shift, { start, end }, { method, actorId = null, note = null }) {
+// 勤務 1 件の実績の変更（patch）と、打刻の記録に残す行（rows）を組み立てる。変わらなければ null
+function actualChange(shift, { start, end }, { method, actorId = null, note = null }) {
   const patch = {}
   if (start !== undefined && hm(shift.actual_start) !== start) patch.actual_start = start
   if (end !== undefined && hm(shift.actual_end) !== end) patch.actual_end = end
-  if (!Object.keys(patch).length) return false
-  const { error } = await supabase.from('works_shifts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', shift.id)
-  if (error) throw error
+  if (!Object.keys(patch).length) return null
   const rows = []
   for (const [col, kind] of [['actual_start', 'in'], ['actual_end', 'out']]) {
     if (!(col in patch)) continue
@@ -59,9 +57,34 @@ export async function writeActual(supabase, shift, { start, end }, { method, act
       created_by: actorId,
     })
   }
-  const { error: e2 } = await supabase.from('works_punches').insert(rows)
+  return { patch, rows }
+}
+
+// 勤務 1 件の実績を書き換え、変わった分を打刻の記録に残す
+export async function writeActual(supabase, shift, times, opts) {
+  const c = actualChange(shift, times, opts)
+  if (!c) return false
+  const { error } = await supabase.from('works_shifts').update({ ...c.patch, updated_at: new Date().toISOString() }).eq('id', shift.id)
+  if (error) throw error
+  const { error: e2 } = await supabase.from('works_punches').insert(c.rows)
   if (e2) throw e2
   return true
+}
+
+// 複数の勤務の実績をまとめて書き換える（「予定通り」の一括入力。2026-12-08 速くするため並列＋打刻の記録は 1 回で）
+async function writeActuals(supabase, changes) {
+  const now = new Date().toISOString()
+  for (let i = 0; i < changes.length; i += 20) {
+    const part = changes.slice(i, i + 20)
+    const res = await Promise.all(part.map(({ shift, patch }) => supabase.from('works_shifts').update({ ...patch, updated_at: now }).eq('id', shift.id)))
+    const bad = res.find((r) => r.error)
+    if (bad) throw bad.error
+  }
+  const rows = changes.flatMap((c) => c.rows)
+  if (rows.length) {
+    const { error } = await supabase.from('works_punches').insert(rows)
+    if (error) throw error
+  }
 }
 
 const SHIFT_COLS = 'id, staff_id, work_date, site_id, plan_start, plan_end, actual_start, actual_end, telework'
@@ -108,70 +131,101 @@ export async function handleActuals(req) {
   }
 }
 
+// POST /api/works/actuals/plan
+//   { shift_id } | { shift_ids: [...] } … その勤務を予定どおりに（日の詳細の「予定通り」）
+//   { staff_id, month } | { staff_ids: [...], month } … 今日までの未入力の日を予定どおりに（1 人／何人かまとめて）
+//   返す値: { count, shifts: [{ id, actual_start, actual_end }], fees: { staff_id: { 日付: 円 } } }（画面はこれで先に表示を変える）
 export async function handleActualsPlan(req) {
   const { ctx, error } = await requireWorks(req)
   if (error) return error
   const supabase = getAdminClient()
   try {
     const b = await req.json().catch(() => ({}))
+    const shiftIds = b.shift_id ? [b.shift_id] : Array.isArray(b.shift_ids) ? b.shift_ids : null
+    const staffIds = b.staff_id ? [b.staff_id] : Array.isArray(b.staff_ids) ? b.staff_ids : null
     let shifts
-    if (b.shift_id) {
-      if (!UUID_RE.test(String(b.shift_id))) return json({ error: '勤務が正しくありません' }, 400)
-      const { data } = await supabase.from('works_shifts').select(SHIFT_COLS).eq('id', b.shift_id)
+    if (shiftIds) {
+      if (!shiftIds.length || shiftIds.length > 20 || !shiftIds.every((id) => UUID_RE.test(String(id)))) return json({ error: '勤務が正しくありません' }, 400)
+      const { data } = await supabase.from('works_shifts').select(SHIFT_COLS).in('id', shiftIds)
       shifts = data || []
     } else {
-      if (!UUID_RE.test(String(b.staff_id || '')) || !MONTH_RE.test(String(b.month || ''))) return json({ error: 'スタッフか月が正しくありません' }, 400)
+      if (!staffIds?.length || staffIds.length > 200 || !staffIds.every((id) => UUID_RE.test(String(id))) || !MONTH_RE.test(String(b.month || ''))) {
+        return json({ error: 'スタッフか月が正しくありません' }, 400)
+      }
+      if (staffIds.length > 1 && !ctx.isAdmin) return json({ error: 'この操作は eWorks 管理者だけができます' }, 403)
       const { from, to } = monthRange(b.month)
       const last = to < todayJst() ? to : todayJst() // 今日までの日だけ
       const { data, error: e } = await supabase
         .from('works_shifts')
         .select(SHIFT_COLS)
-        .eq('staff_id', b.staff_id)
+        .in('staff_id', staffIds)
         .gte('work_date', from)
         .lte('work_date', last)
         .order('work_date')
       if (e) throw e
       shifts = (data || []).filter((s) => !s.actual_start || !s.actual_end)
     }
-    if (!shifts.length) return json({ count: 0 })
-    if (!(await canInput(supabase, ctx, shifts[0].staff_id))) return json({ error: 'この勤務の時刻は入力できません' }, 403)
+    if (!shifts.length) return json({ count: 0, shifts: [], fees: {} })
+    const owners = [...new Set(shifts.map((s) => s.staff_id))]
+    if (owners.length > 1 && !ctx.isAdmin) return json({ error: 'この勤務の時刻は入力できません' }, 403)
+    if (!(await canInput(supabase, ctx, owners[0]))) return json({ error: 'この勤務の時刻は入力できません' }, 403)
     if (!ctx.isAdmin && shifts.some((s) => s.work_date > todayJst())) return json({ error: '先の日の実績は入力できません' }, 400)
-    let count = 0
+    const changes = []
+    const out = []
     for (const s of shifts) {
-      // 入っている方はそのまま、空いている方だけ予定の時刻を入れる（1 件指定のときは両方を予定どおりにする）
-      const start = b.shift_id || !s.actual_start ? hm(s.plan_start) : undefined
-      const end = b.shift_id || !s.actual_end ? hm(s.plan_end) : undefined
-      const note = b.shift_id ? proxyNote(ctx, s, b.note, '予定通り') : '予定通り'
-      if (await writeActual(supabase, s, { start, end }, { method: 'manual', actorId: ctx.user.id, note })) count++
+      // 入っている方はそのまま、空いている方だけ予定の時刻を入れる（勤務を指定したときは両方を予定どおりにする）
+      const start = shiftIds || !s.actual_start ? hm(s.plan_start) : undefined
+      const end = shiftIds || !s.actual_end ? hm(s.plan_end) : undefined
+      const note = shiftIds ? proxyNote(ctx, s, b.note, '予定通り') : '予定通り'
+      const c = actualChange(s, { start, end }, { method: 'manual', actorId: ctx.user.id, note })
+      out.push({ id: s.id, actual_start: start ?? hm(s.actual_start), actual_end: end ?? hm(s.actual_end) })
+      if (c) changes.push({ shift: s, ...c })
     }
-    // 交通費も勤務体系どおりに入れる（2026-12-08 依頼元の要望）。その日の交通費が未入力の日だけ（手で入れた金額は変えない）
-    await fillScheduledFares(supabase, shifts[0].staff_id, [...new Set(shifts.map((s) => s.work_date))])
-    if (!b.shift_id) {
-      const { data: st } = await supabase.from('works_staff').select('code').eq('id', shifts[0].staff_id).maybeSingle()
-      await log(supabase, ctx, `実績を予定通りに一括入力: ${st?.code || ''} ${b.month}（${count} 日）`)
+    // 交通費も勤務体系どおりに入れる（2026-12-08 依頼元の要望）。実績の書き込みと同時に進める
+    const [, fees] = await Promise.all([writeActuals(supabase, changes), fillScheduledFares(supabase, shifts)])
+    if (!shiftIds) {
+      const { data: st } = await supabase.from('works_staff').select('code').in('id', owners)
+      const codes = (st || []).map((r) => r.code).sort()
+      await log(supabase, ctx, `実績を予定通りに一括入力: ${codes.length > 3 ? `${codes.length} 名` : codes.join('・')} ${b.month}（${changes.length} 件）`)
     }
-    return json({ count })
+    return json({ count: changes.length, shifts: out, fees })
   } catch (err) {
     console.error('works actuals plan 失敗:', err)
     return json({ error: '処理に失敗しました' }, 500)
   }
 }
 
-async function fillScheduledFares(supabase, staffId, dates) {
+// その日の交通費が未入力の日に、勤務体系の曜日別の金額を入れる（手で入れた金額は変えない）。入れた分を返す { staff_id: { 日付: 円 } }
+async function fillScheduledFares(supabase, shifts) {
   try {
-    const fees = await scheduledFees(supabase, staffId, dates)
-    const want = Object.keys(fees)
-    if (!want.length) return
-    const { data: have } = await supabase.from('works_days').select('work_date').eq('staff_id', staffId).in('work_date', want)
-    const taken = new Set((have || []).map((r) => r.work_date))
-    const rows = want
-      .filter((d) => !taken.has(d))
-      .map((d) => ({ staff_id: staffId, work_date: d, transport_fee: fees[d], transport_note: '曜日別（勤務体系）', transport_auto: true, updated_at: new Date().toISOString() }))
-    if (!rows.length) return
+    const byStaff = {}
+    for (const s of shifts) (byStaff[s.staff_id] ||= new Set()).add(s.work_date)
+    const fees = await scheduledFees(supabase, Object.fromEntries(Object.entries(byStaff).map(([k, v]) => [k, [...v]])))
+    const staffIds = Object.keys(fees).filter((k) => Object.keys(fees[k]).length)
+    if (!staffIds.length) return {}
+    const dates = [...new Set(staffIds.flatMap((k) => Object.keys(fees[k])))]
+    const { data: have } = await supabase.from('works_days').select('staff_id, work_date').in('staff_id', staffIds).in('work_date', dates)
+    const taken = new Set((have || []).map((r) => `${r.staff_id}|${r.work_date}`))
+    const now = new Date().toISOString()
+    const rows = []
+    const done = {}
+    for (const k of staffIds) {
+      for (const [d, fee] of Object.entries(fees[k])) {
+        if (taken.has(`${k}|${d}`)) continue
+        rows.push({ staff_id: k, work_date: d, transport_fee: fee, transport_note: '曜日別（勤務体系）', transport_auto: true, updated_at: now })
+        ;(done[k] ||= {})[d] = fee
+      }
+    }
+    if (!rows.length) return {}
     const { error } = await supabase.from('works_days').insert(rows)
-    if (error) console.error('works_days 予定通りの交通費の反映に失敗:', error.message)
+    if (error) {
+      console.error('works_days 予定通りの交通費の反映に失敗:', error.message)
+      return {}
+    }
+    return done
   } catch (e) {
     console.error('works 予定通りの交通費の反映に失敗:', e)
+    return {}
   }
 }
 

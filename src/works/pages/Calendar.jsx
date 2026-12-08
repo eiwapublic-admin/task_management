@@ -61,6 +61,24 @@ export default function Calendar() {
   useEffect(() => {
     load()
   }, [load])
+  // 「予定通り」の結果（実績の時刻と入れた交通費）を、読み直しを待たずに画面へ反映する（2026-12-08 表示を速く）
+  const applyPlan = useCallback((r) => {
+    if (!r) return
+    const byId = new Map((r.shifts || []).map((x) => [x.id, x]))
+    setData((d) => {
+      if (!d) return d
+      const items = d.items.map((s) => {
+        const x = byId.get(s.id)
+        return x ? { ...s, actual_start: x.actual_start, actual_end: x.actual_end } : s
+      })
+      const days = { ...(d.days || {}) }
+      for (const [sid, fees] of Object.entries(r.fees || {})) {
+        days[sid] = { ...(days[sid] || {}) }
+        for (const [date, fee] of Object.entries(fees)) days[sid][date] = { transport_fee: fee, transport_note: '曜日別（勤務体系）', transport_auto: true }
+      }
+      return { ...d, items, days }
+    })
+  }, [])
   // この月の要確認（カレンダーの日に印を出す。本人にも同じ印。8-2）
   const [alerts, setAlerts] = useState({})
   const loadAlerts = useCallback(() => {
@@ -95,8 +113,9 @@ export default function Calendar() {
     setBusy(true)
     try {
       const r = await api('/api/works/actuals/plan', { method: 'POST', body: { staff_id: staffId, month } })
-      window.alert(`${r.count} 日分を予定通りに入力しました`)
+      applyPlan(r)
       load()
+      window.alert(`${r.count} 日分を予定通りに入力しました`)
     } catch (e) {
       setError(e.message)
     } finally {
@@ -202,6 +221,7 @@ export default function Calendar() {
           actualEditable={canActual}
           canRequest={!isAdmin && (me?.staff?.punch_method || 'qr') === 'qr'}
           onLeaveChanged={() => setLeaveVersion((v) => v + 1)}
+          onPlanned={applyPlan}
           onLeave={isAdmin && current ? (d) => {
             setDay(null)
             setLeaveForm({ date: d })
@@ -379,7 +399,7 @@ function AllTable({ data, month, onPick }) {
   )
 }
 
-export function DayModal({ date, data, staff, staffId, sites, editable, actualEditable, canRequest = false, onLeave = null, onLeaveChanged = null, onClose, onSaved }) {
+export function DayModal({ date, data, staff, staffId, sites, editable, actualEditable, canRequest = false, onLeave = null, onLeaveChanged = null, onPlanned = null, onClose, onSaved }) {
   const shifts = data.items.filter((s) => s.work_date === date)
   const [edit, setEdit] = useState(null)
   const [error, setError] = useState('')
@@ -406,7 +426,8 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
     setBusy(true)
     setError('')
     try {
-      for (const s of shifts) await api('/api/works/actuals/plan', { method: 'POST', body: { shift_id: s.id } })
+      const r = await api('/api/works/actuals/plan', { method: 'POST', body: { shift_ids: shifts.map((s) => s.id) } })
+      onPlanned?.(r)
       onSaved()
       setLogVersion((v) => v + 1)
     } catch (e) {

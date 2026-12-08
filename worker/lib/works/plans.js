@@ -225,22 +225,27 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
   return { items, holidays, companyHolidays, settings }
 }
 
-// 勤務体系に登録した曜日別の交通費を、指定した日の分だけ求める { 日付: 円 }（「予定通り」で実績を入れたときに使う。2026-12-08）
-export async function scheduledFees(supabase, staffId, dates) {
-  if (!dates.length) return {}
-  const sorted = [...dates].sort()
-  const [{ data: schedules }, all, closed] = await Promise.all([
-    supabase.from('works_staff_schedules').select('*').eq('staff_id', staffId).order('valid_from'),
+// 勤務体系に登録した曜日別の交通費を、指定した日の分だけ求める（「予定通り」で実績を入れたときに使う。2026-12-08）
+//   datesByStaff: { staff_id: [日付...] } → { staff_id: { 日付: 円 } }。読み込みは全員分まとめて 1 回ずつ
+export async function scheduledFees(supabase, datesByStaff) {
+  const ids = Object.keys(datesByStaff)
+  const all = ids.flatMap((k) => datesByStaff[k]).sort()
+  if (!all.length) return {}
+  const [{ data: schedules }, holidays, closed] = await Promise.all([
+    supabase.from('works_staff_schedules').select('staff_id, valid_from, weekday_pattern_ids, special_patterns, holiday_weekdays, weekday_transport_fees, weekday_site_ids, main_site_id').in('staff_id', ids).order('valid_from'),
     fetchHolidays().catch(() => ({})),
-    closedDaysInRange(supabase, sorted[0], sorted[sorted.length - 1]),
+    closedDaysInRange(supabase, all[0], all[all.length - 1]),
   ])
   const closedDays = new Set(closed)
   const out = {}
-  for (const d of sorted) {
-    const sch = scheduleAt(schedules || [], d)
-    if (!sch) continue
-    const fee = dayRule(sch, d, { holidays: all, closedDays }).fee
-    if (fee) out[d] = Number(fee)
+  for (const k of ids) {
+    const mine = (schedules || []).filter((x) => x.staff_id === k)
+    for (const d of datesByStaff[k]) {
+      const sch = scheduleAt(mine, d)
+      if (!sch) continue
+      const fee = dayRule(sch, d, { holidays, closedDays }).fee
+      if (fee) (out[k] ||= {})[d] = Number(fee)
+    }
   }
   return out
 }
