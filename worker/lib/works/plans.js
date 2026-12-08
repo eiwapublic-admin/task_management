@@ -10,8 +10,8 @@
 // 自動作成のきまり（現行「予定一括作成」と同じ＋保護）:
 //   ・その日に有効な勤務体系（適用開始日が最も新しいもの）の曜日別パターンで 1 日 1 件
 //   ・曜日別が全部空なら、標準の出退勤パターンを月〜金に入れる
-//   ・祝日は入れない（勤務体系の「祝日も予定を入れる」がオンなら入れる）。
-//     日報カレンダーの休館日は入れない（スタッフの「休館日も勤務する」がオンなら入れる）。設定の会社休日は入れない
+//   ・祝日は勤務体系の「祝日」の行、日報カレンダーの休館日（日曜・祝日以外）は「休館日」の行のパターン（2026-12-08。
+//     それまでの「祝日も勤務する」「休館日も勤務する」のチェックの置き換え）。設定の会社休日は入れない
 //   ・入社日より前は入れない。在籍（active）のスタッフだけ
 //   ・手で追加・変更した日（source='manual'）は上書きしない
 import { json } from '../http.js'
@@ -37,18 +37,44 @@ function scheduleAt(schedules, date) {
   return found
 }
 
-// 予定勤務日以外の日か（その日の勤務時間を休日時間として数える。2026-12-08）
-//   勤務体系で休みの曜日・祝日（祝日も勤務がオフ）・休館日（休館日も勤務がオフ）・会社休日、
-//   それと勤務体系の「休日勤務扱いの曜日」（予定は作るが休日として数える。例: 土曜も出勤する人の土曜）
-//   offDays: { 日付: '休館日' | '会社休日' }。勤務体系が無い日は判定できないので false
-export function isHolidayDay(date, { staff, sch, holidays = {}, offDays = {} }) {
-  if (!sch) return false
+// 勤務体系の行（2026-12-08 依頼元の要望で「祝日」「休館日」の行を追加）
+//   0〜6 = 日〜土、7 = 祝日、8 = 休館日（日報カレンダーの休館日のうち日曜・祝日以外。年末年始など）
+//   祝日・休館日の行の出勤パターンは special_patterns.holiday / .closed: null = 休み、'weekday' = 曜日どおり、uuid = そのパターン
+//   休日勤務扱い（holiday_weekdays）・交通費（weekday_transport_fees）も同じ番号で持つ
+export const SLOT_HOLIDAY = 7
+export const SLOT_CLOSED = 8
+const SPECIAL_KEY = { [SLOT_HOLIDAY]: 'holiday', [SLOT_CLOSED]: 'closed' }
+
+export function slotOf(date, { holidays = {}, closedDays = new Set() } = {}) {
+  if (holidays[date]) return SLOT_HOLIDAY
   const w = dow(date)
+  if (w !== 0 && closedDays.has(date)) return SLOT_CLOSED
+  return w
+}
+
+// その日の勤務体系の行 → { slot, patternId, holiday（休日勤務扱い）, fee（交通費） }
+export function dayRule(sch, date, ctx) {
+  const slot = slotOf(date, ctx)
+  const w = dow(date)
+  const hol = (sch?.holiday_weekdays || []).map(Number)
+  const fees = sch?.weekday_transport_fees || []
+  if (slot < 7) return { slot, patternId: sch?.weekday_pattern_ids?.[w] || null, holiday: hol.includes(w), fee: fees[w] || null }
+  const v = (sch?.special_patterns || {})[SPECIAL_KEY[slot]] || null
+  if (v === 'weekday') {
+    return { slot, patternId: sch?.weekday_pattern_ids?.[w] || null, holiday: hol.includes(slot) || hol.includes(w), fee: fees[slot] || fees[w] || null }
+  }
+  return { slot, patternId: v, holiday: hol.includes(slot), fee: fees[slot] || null }
+}
+
+// 予定勤務日以外の日か（その日の勤務時間を休日時間として数える。2026-12-08）
+//   勤務体系でその日の行（曜日・祝日・休館日）が「休み」の日、会社休日、それと「休日勤務」にチェックした行の日
+//   offDays: { 日付: '休館日' | '会社休日' }。勤務体系が無い日は判定できないので false
+export function isHolidayDay(date, { sch, holidays = {}, offDays = {} }) {
+  if (!sch) return false
   if (offDays[date] === '会社休日') return true
-  if (offDays[date] === '休館日' && !staff?.closed_day_work) return true
-  if (holidays[date] && !sch.holiday_work) return true
-  if (!sch.weekday_pattern_ids?.[w]) return true
-  return (sch.holiday_weekdays || []).map(Number).includes(w)
+  const closedDays = new Set(Object.keys(offDays).filter((d) => offDays[d] === '休館日'))
+  const r = dayRule(sch, date, { holidays, closedDays })
+  return !r.patternId || r.holiday
 }
 
 // 1 人 1 か月分の自動作成の行を組み立てる（DB に触らない。テストしやすいよう分けている）
@@ -61,12 +87,10 @@ export function buildStaffMonth({ staff, schedules, patterns, holidays, companyH
     const date = `${ym}-${String(d).padStart(2, '0')}`
     if (staff.hired_on && date < staff.hired_on) continue
     if (companyHolidays.has(date)) continue
-    if (closedDays.has(date) && !staff.closed_day_work) continue
     const sch = scheduleAt(schedules, date)
     if (sch) anyScheduleInMonth = true
-    if (holidays[date] && !sch?.holiday_work) continue
-    const w = dow(date)
-    let pid = sch?.weekday_pattern_ids?.[w] || null
+    const rule = dayRule(sch, date, { holidays, closedDays })
+    const pid = rule.patternId
     if (!pid) continue
     const p = patterns.get(pid)
     if (!p) continue
@@ -77,6 +101,7 @@ export function buildStaffMonth({ staff, schedules, patterns, holidays, companyH
       plan_start: p.start_time.slice(0, 5),
       plan_end: p.end_time.slice(0, 5),
       telework: !!p.telework,
+      fee: rule.fee,
     })
   }
   let reason = null
@@ -105,7 +130,7 @@ async function replaceAutoShifts(supabase, staffId, from, to, rows) {
   const { data: keep, error: e2 } = await supabase.from('works_shifts').select('work_date').eq('staff_id', staffId).gte('work_date', from).lte('work_date', to)
   if (e2) throw e2
   const taken = new Set((keep || []).map((r) => r.work_date))
-  const add = rows.filter((r) => !taken.has(r.work_date)).map((r) => ({ staff_id: staffId, ...r, source: 'auto' }))
+  const add = rows.filter((r) => !taken.has(r.work_date)).map(({ fee: _fee, ...r }) => ({ staff_id: staffId, ...r, source: 'auto' }))
   if (!add.length) return 0
   const { error: e3 } = await supabase.from('works_shifts').insert(add)
   if (e3) throw e3
@@ -156,13 +181,9 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
   ])
   if (e1) throw e1
   const ids = [...new Set(shifts.map((s) => s.staff_id))]
-  const [{ data: schedules }, { data: staffRows }] = ids.length
-    ? await Promise.all([
-        supabase.from('works_staff_schedules').select('*').in('staff_id', ids).order('valid_from'),
-        supabase.from('works_staff').select('id, closed_day_work').in('id', ids),
-      ])
-    : [{ data: [] }, { data: [] }]
-  const staffMap = new Map((staffRows || []).map((r) => [r.id, r]))
+  const { data: schedules } = ids.length
+    ? await supabase.from('works_staff_schedules').select('*').in('staff_id', ids).order('valid_from')
+    : { data: [] }
   const siteMap = new Map((sites || []).map((s) => [s.id, s]))
   const items = shifts.map((s) => {
     const mineSch = (schedules || []).filter((x) => x.staff_id === s.staff_id)
@@ -175,7 +196,7 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
     const actualStart = s.actual_start ? s.actual_start.slice(0, 5) : null
     const actualEnd = s.actual_end ? s.actual_end.slice(0, 5) : null
     const actualMinutes = actualStart && actualEnd && actualStart < actualEnd ? shiftMinutes(actualStart, actualEnd, opts).minutes : null
-    const holidayDay = isHolidayDay(s.work_date, { staff: staffMap.get(s.staff_id), sch, holidays, offDays: companyHolidays })
+    const holidayDay = isHolidayDay(s.work_date, { sch, holidays, offDays: companyHolidays })
     const oh = overtimeHoliday({ ...s, plan_start: s.plan_start.slice(0, 5), plan_end: s.plan_end.slice(0, 5), actual_start: actualStart, actual_end: actualEnd, actual_minutes: actualMinutes, minutes: calc.minutes }, holidayDay)
     return {
       ...s,
@@ -246,10 +267,7 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
     fees[s.id] = feeSch?.monthly_transport_fee || null
     // 曜日ごとの交通費（その日に有効な勤務体系の金額）を予定の日に入れる（2026-12-08）
     const dayFees = {}
-    for (const r of rows) {
-      const f = scheduleAt(mine, r.work_date)?.weekday_transport_fees?.[dow(r.work_date)]
-      if (f) dayFees[r.work_date] = f
-    }
+    for (const r of rows) if (r.fee) dayFees[r.work_date] = r.fee
     await applyWeekdayFares(supabase, s.id, month, dayFees)
     if (reason) skipped.push({ code: s.code, name: s.name, reason })
     else created.push({ code: s.code, name: s.name, days: n })

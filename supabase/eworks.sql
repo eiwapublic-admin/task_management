@@ -550,3 +550,19 @@ alter table works_settings add column if not exists perfect_attendance_amount in
 alter table works_months add column if not exists perfect_attendance boolean;
 alter table works_staff_schedules add column if not exists weekday_transport_fees integer[] not null default array[null,null,null,null,null,null,null]::integer[];
 alter table works_days add column if not exists transport_auto boolean not null default false;
+
+-- =============================================================================
+-- 勤務体系の「祝日」「休館日」の行（2026-12-08 依頼元の要望）
+--   special_patterns: { "holiday": 祝日の出勤パターン, "closed": 休館日（日曜・祝日以外）の出勤パターン }
+--     値は null = 休み、'weekday' = 曜日どおり、パターンの id。
+--   それまでの「祝日も勤務する」（holiday_work）・「休館日も勤務する」（works_staff.closed_day_work）の置き換え。
+--   移し替え: チェックがオンだった人は 'weekday'（＝それまでと同じ予定の作り方）。古い列は残すが使わない。
+--   holiday_weekdays・weekday_transport_fees も 7 = 祝日、8 = 休館日 の番号で持つ
+-- =============================================================================
+alter table works_staff_schedules add column if not exists special_patterns jsonb not null default '{}'::jsonb;
+update works_staff_schedules sc
+   set special_patterns = jsonb_strip_nulls(jsonb_build_object(
+         'holiday', case when sc.holiday_work then 'weekday' end,
+         'closed',  case when st.closed_day_work then 'weekday' end))
+  from works_staff st
+ where st.id = sc.staff_id and sc.special_patterns = '{}'::jsonb and (sc.holiday_work or st.closed_day_work);
