@@ -11,7 +11,8 @@ import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { log } from './masters.js'
 import { adoptedTime, monthRange, todayJst } from './time.js'
-import { scheduledFees } from './plans.js'
+import { scheduledFees, scheduledMonthlyFees } from './plans.js'
+import { applyMonthlyFares } from './days.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -134,7 +135,7 @@ export async function handleActuals(req) {
 // POST /api/works/actuals/plan
 //   { shift_id } | { shift_ids: [...] } … その勤務を予定どおりに（日の詳細の「予定通り」）
 //   { staff_id, month } | { staff_ids: [...], month } … 今日までの未入力の日を予定どおりに（1 人／何人かまとめて）
-//   返す値: { count, shifts: [{ id, actual_start, actual_end }], fees: { staff_id: { 日付: 円 } } }（画面はこれで先に表示を変える）
+//   返す値: { count, shifts: [{ id, actual_start, actual_end }], fees: { staff_id: { 日付: 円 } }, month_fares: { staff_id: 月額の行 } }（画面はこれで先に表示を変える）
 export async function handleActualsPlan(req) {
   const { ctx, error } = await requireWorks(req)
   if (error) return error
@@ -165,7 +166,9 @@ export async function handleActualsPlan(req) {
       if (e) throw e
       shifts = (data || []).filter((s) => !s.actual_start || !s.actual_end)
     }
-    if (!shifts.length) return json({ count: 0, shifts: [], fees: {} })
+    // 月額の交通費は「この月の実績を予定通りに入力」で勤務体系から入れる（2026-12-08。手で直した月はそのまま）
+    const monthFares = shiftIds ? {} : await applyMonthlyFares(supabase, b.month, await scheduledMonthlyFees(supabase, staffIds, b.month))
+    if (!shifts.length) return json({ count: 0, shifts: [], fees: {}, month_fares: monthFares })
     const owners = [...new Set(shifts.map((s) => s.staff_id))]
     if (owners.length > 1 && !ctx.isAdmin) return json({ error: 'この勤務の時刻は入力できません' }, 403)
     if (!(await canInput(supabase, ctx, owners[0]))) return json({ error: 'この勤務の時刻は入力できません' }, 403)
@@ -188,7 +191,7 @@ export async function handleActualsPlan(req) {
       const codes = (st || []).map((r) => r.code).sort()
       await log(supabase, ctx, `実績を予定通りに一括入力: ${codes.length > 3 ? `${codes.length} 名` : codes.join('・')} ${b.month}（${changes.length} 件）`)
     }
-    return json({ count: changes.length, shifts: out, fees })
+    return json({ count: changes.length, shifts: out, fees, month_fares: monthFares })
   } catch (err) {
     console.error('works actuals plan 失敗:', err)
     return json({ error: '処理に失敗しました' }, 500)

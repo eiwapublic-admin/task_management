@@ -20,7 +20,7 @@ import { closedDaysInRange } from '../closedDays.js'
 import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { log } from './masters.js'
-import { applyMonthlyFares, applyWeekdayFares, loadMonthDays, loadMonthFares } from './days.js'
+import { loadMonthDays, loadMonthFares } from './days.js'
 import { monthSummaries } from './summary.js'
 import { pushToStaff } from './push.js'
 import { addMonths, dow, monthRange, overtimeHoliday, shiftMinutes, todayJst } from './time.js'
@@ -250,6 +250,21 @@ export async function scheduledFees(supabase, datesByStaff) {
   return out
 }
 
+// 勤務体系の月額の交通費（月初に有効な勤務体系。月の途中から始まる人はその月の最初の勤務体系）{ staff_id: 円 | null }
+//   「この月の実績を予定通りに入力」で月額の欄に入れる（2026-12-08）
+export async function scheduledMonthlyFees(supabase, staffIds, month) {
+  const { from, to } = monthRange(month)
+  const { data } = await supabase.from('works_staff_schedules').select('staff_id, valid_from, monthly_transport_fee').in('staff_id', staffIds).lte('valid_from', to).order('valid_from')
+  const out = {}
+  for (const id of staffIds) {
+    const mine = (data || []).filter((x) => x.staff_id === id)
+    if (!mine.length) continue
+    const sch = scheduleAt(mine, from) || mine[0]
+    out[id] = sch?.monthly_transport_fee || null
+  }
+  return out
+}
+
 // 予定を作る。staffIds を省くと在籍の全員
 export async function generateMonth(supabase, month, { staffIds = null, actor = null } = {}) {
   const { from, to } = monthRange(month)
@@ -279,7 +294,6 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
 
   const created = []
   const skipped = []
-  const fees = {}
   for (const s of staffList) {
     const mine = schedules.filter((x) => x.staff_id === s.id)
     const { rows, reason } = buildStaffMonth({ staff: s, schedules: mine, patterns, holidays, companyHolidays, closedDays, month })
@@ -289,18 +303,11 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
       skipped.push({ code: s.code, name: s.name, reason: next ? `勤務体系の適用開始日（${next.valid_from}）より前の月のため、今の予定をそのまま残しました` : '勤務体系が未登録のため、今の予定をそのまま残しました' })
       continue
     }
+    // 交通費は予定の作成では入れない（2026-12-08 依頼元の要望）。実績を「予定通り」で入れるときに勤務体系から入れる（actuals.js）
     const n = await replaceAutoShifts(supabase, s.id, from, to, rows)
-    // 勤務体系の月額の交通費（月初に有効な勤務体系。月の途中から始まる人はその勤務体系）をこの月の交通費に入れる（2026-12-08）
-    const feeSch = scheduleAt(mine, from) || mine[0]
-    fees[s.id] = feeSch?.monthly_transport_fee || null
-    // 曜日ごとの交通費（その日に有効な勤務体系の金額）を予定の日に入れる（2026-12-08）
-    const dayFees = {}
-    for (const r of rows) if (r.fee) dayFees[r.work_date] = r.fee
-    await applyWeekdayFares(supabase, s.id, month, dayFees)
     if (reason) skipped.push({ code: s.code, name: s.name, reason })
     else created.push({ code: s.code, name: s.name, days: n })
   }
-  await applyMonthlyFares(supabase, month, fees)
   await log(supabase, actor ? { user: actor } : null, `${month} の予定を作成: ${created.length} 名${skipped.length ? `（予定なし ${skipped.length} 名）` : ''}`)
   return { month, created, skipped }
 }

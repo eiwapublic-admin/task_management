@@ -76,7 +76,7 @@ export default function Calendar() {
         days[sid] = { ...(days[sid] || {}) }
         for (const [date, fee] of Object.entries(fees)) days[sid][date] = { transport_fee: fee, transport_note: '曜日別（勤務体系）', transport_auto: true }
       }
-      return { ...d, items, days }
+      return { ...d, items, days, month_fares: { ...(d.month_fares || {}), ...(r.month_fares || {}) } }
     })
   }, [])
   // この月の要確認（カレンダーの日に印を出す。本人にも同じ印。8-2）
