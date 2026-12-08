@@ -85,7 +85,7 @@ export default function Monthly() {
     return (data.staff || []).map((st) => {
       const r = by[st.id] || { days: new Set(), minutes: 0, manual: 0, due: new Set(), open: new Set(), diff: 0 }
       const due = r.due.size
-      return { ...st, days: r.days.size, minutes: r.minutes, manual: r.manual, due, entered: due - r.open.size, diff: r.diff, fare: transportTotal(data.days?.[st.id]) }
+      return { ...st, days: r.days.size, minutes: r.minutes, manual: r.manual, due, entered: due - r.open.size, diff: r.diff, fare: transportTotal(data.days?.[st.id], data.month_fares?.[st.id]) }
     })
   }, [data])
   const total = rows.reduce((a, r) => ({ days: a.days + r.days, minutes: a.minutes + r.minutes, fare: a.fare + r.fare }), { days: 0, minutes: 0, fare: 0 })

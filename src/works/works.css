@@ -1303,3 +1303,120 @@
 .works-scroll .ui-table th.works-wrap { white-space: normal; }
 .works-staff-table td.works-wrap { min-width: 7em; }
 .works-sub { display: block; font-size: var(--fs-xs); }
+
+/* 時刻の入力例（2026-12-08） */
+.works-time-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+/* 日の詳細: 有給休暇・特別休暇のボタン（2026-12-08） */
+.works-leave-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.works-leave-chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 2px solid var(--works-accent);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--works-accent-deep);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.works-leave-chip.is-on {
+  background: var(--works-accent);
+  color: var(--works-accent-ink);
+}
+.works-leave-chip:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.works-leave-chip.is-on:disabled { opacity: 0.8; }
+.works-leave-toggle-note { font-size: var(--fs-xs); }
+.works-cal-leave {
+  display: block;
+  width: fit-content;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #e6f4ea;
+  color: #1e6b34;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+/* 日の詳細: 残業・休日時間（2026-12-08） */
+.works-extra {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-strong);
+}
+.works-extra-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.works-extra-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.works-extra-input {
+  width: 4.5em;
+  text-align: right;
+}
+.works-extra-unit { font-size: var(--fs-xs); }
+.works-extra-tools {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* 交通費の入力: 月額の欄（2026-12-08） */
+.works-fare-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--works-accent);
+  border-radius: 8px;
+  background: var(--works-accent-soft);
+}
+.works-fare-month-note { flex-basis: 100%; font-size: var(--fs-xs); }
+
+/* スタッフ詳細のタブ（2026-12-08 依頼元の要望: タブだと気づきにくいので目立たせる） */
+.works-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border-bottom: 3px solid var(--works-accent);
+}
+.works-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px 8px;
+  border: 2px solid var(--works-accent);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: var(--works-accent-soft);
+  color: var(--works-accent-deep);
+  font: inherit;
+  cursor: pointer;
+}
+.works-tab + .works-tab { margin-left: -2px; }
+.works-tab:hover { background: rgba(107, 79, 179, 0.18); }
+.works-tab.is-active {
+  background: var(--works-accent);
+  color: var(--works-accent-ink);
+}
+.works-tab-label { font-size: 1.1em; font-weight: 700; }
+.works-tab-sub { font-size: var(--fs-xs); opacity: 0.85; }

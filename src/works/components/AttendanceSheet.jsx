@@ -20,13 +20,18 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
   const special = new Set(sheet.special_days || [])
   // 日別の交通費（2026-12-02）
   const fares = sheet.days || {}
-  const fareTotal = Object.values(fares).reduce((a, f) => a + (f.transport_fee || 0), 0)
+  // 月額の交通費（定期代など。2026-12-08）も交通費計に含める
+  const fareTotal = (sheet.month_fare?.transport_fee || 0) + Object.values(fares).reduce((a, f) => a + (f.transport_fee || 0), 0)
 
   const byDate = {}
   for (const s of shifts) (byDate[s.work_date] ||= []).push(s)
   const actualCount = shifts.filter((s) => s.actual_start && s.actual_end).length
   const minutesOf = (s) => (s.actual_minutes ?? s.minutes) || 0
-  const totalMin = shifts.reduce((a, s) => a + minutesOf(s), 0)
+  // 通常 = 作業時間 − 残業 − 休日（残業・休日は日の詳細で自動計算・手で直した値。2026-12-08）
+  const normalOf = (s) => s.normal ?? minutesOf(s)
+  const totalMin = shifts.reduce((a, s) => a + normalOf(s), 0)
+  const overMin = shifts.reduce((a, s) => a + (s.overtime || 0), 0)
+  const holMin = shifts.reduce((a, s) => a + (s.holiday || 0), 0)
 
   // 件名別小計（現場ごとの時間）
   const subtotals = []
@@ -104,7 +109,7 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
                 <div key={col} className={`att-c att-c-${col}`}>
                   {items.map((s) => {
                     const actual = !!(s.actual_start && s.actual_end)
-                    const text = col === 'start' ? hm(actual ? s.actual_start : s.plan_start) : col === 'end' ? hm(actual ? s.actual_end : s.plan_end) : hours(minutesOf(s))
+                    const text = col === 'start' ? hm(actual ? s.actual_start : s.plan_start) : col === 'end' ? hm(actual ? s.actual_end : s.plan_end) : hours(normalOf(s))
                     return (
                       <div key={s.id} className={actual ? 'att-v is-actual' : 'att-v'}>
                         {text}
@@ -113,8 +118,13 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
                   })}
                 </div>
               ))}
-              <div className="att-c att-c-over" />
-              <div className="att-c att-c-hol" />
+              {[['over', 'overtime'], ['hol', 'holiday']].map(([col, key]) => (
+                <div key={col} className={`att-c att-c-${col}`}>
+                  {items.map((s) => (
+                    <div key={s.id} className="att-v is-actual">{s[key] ? hours(s[key]) : ''}</div>
+                  ))}
+                </div>
+              ))}
               <div className="att-c att-c-work">
                 {items.map((s) => (
                   <div key={s.id} className={s.actual_start && s.actual_end ? 'att-v att-site is-actual' : 'att-v att-site'}>
@@ -145,11 +155,11 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
         </div>
         <div className="att-total" style={{ top: '11.8mm' }}>
           <span>残業時間計</span>
-          <b>0.00</b>
+          <b>{hours(overMin)}</b>
         </div>
         <div className="att-total" style={{ top: '20.1mm' }}>
           <span>休日時間計</span>
-          <b>0.00</b>
+          <b>{hours(holMin)}</b>
         </div>
         <div className="att-count">
           <span>実績件数</span>

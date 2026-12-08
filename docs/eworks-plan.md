@@ -812,6 +812,19 @@ Phase 1 の最初に「現場スタッフのホーム〜打刻完了」「カレ
 | スタッフ一覧（#214） | 「主な現場」の列を追加（今日有効な勤務体系の主な現場。今日より後に始まる勤務体系しか無い人はいちばん早いもの）。PC で横スクロールしないよう見出しを短く（出退勤・休館日）、余白を詰め、主な現場と日報の担当名は折り返す | `pages/Staff.jsx`、`worker/lib/works/masters.js`（`attachMainSite`） |
 | 一覧表の高さ（#215） | 勤務一覧・スタッフ別・要確認・有給休暇の管理・スタッフ・出勤パターン・現場の表の箱を画面の下端いっぱいまで広げる（14-3-6） | `components/useFillHeight.js` |
 
+### 14-6. 管理者の日別入力・残業／休日時間・月額の交通費（2026-12-08 依頼元の要望）
+
+| 項目 | 内容 | ファイル |
+|---|---|---|
+| 有給休暇・特別休暇のボタン | スタッフ別の日の詳細（ほかのスタッフの分）に「有給休暇」「特別休暇」のボタン。押すと登録、もう一度押すと取消。特別休暇は祝日だけで、付けると有休も付く（決定 10）。カレンダーの日に「有給休暇」「特別休暇」の印 | `pages/Calendar.jsx`（LeaveButtons）、`worker/lib/works/plans.js`（GET の leaves） |
+| 時刻の欄 | 時刻の入力例（900 → 9:00、1830 → 18:30）を実績・予定の時刻の欄のそばに表示。実績・予定の時刻の欄は入ったときに全選択（`TimeInput` の selectOnFocus） | `components/ActualEditor.jsx`、`src/components/TimeInput.jsx` |
+| 残業・休日時間 | 勤務区間ごとに自動計算し、管理者が日の詳細で時間（例 1.5）で直せる（`works_shifts.overtime_minutes`・`holiday_minutes`。null は自動）。自動: 予定勤務日以外の日（勤務体系で休みの曜日・祝日・休館日・会社休日・休日勤務扱いの曜日）の勤務時間＝休日、それ以外は予定の時間帯の外の時間＝残業。通常＝作業−残業−休日。出勤簿の通常・残業・休日の欄と計、スタッフ別のサマリーに出す。13章 15 の「自動提案」を一歩進めた形 | `worker/lib/works/time.js`（overtimeHoliday）、`plans.js`（isHolidayDay）、`actuals.js`、`AttendanceSheet.jsx` |
+| 休日勤務扱いの曜日 | 勤務体系に「休日勤務扱いにする曜日」（`works_staff_schedules.holiday_weekdays`）。予定は作るが休日時間として数える（例: 土曜も出勤する人の土曜） | `pages/Staff.jsx`、`masters.js` |
+| 月額の交通費 | 勤務体系に「月額の交通費」（`monthly_transport_fee`）。予定を作るとその月の交通費（新テーブル `works_months`。`transport_auto`=自動で入れた行）に入る。手で直した月は作り直しても上書きしない。「交通費の入力」に月額の欄。その月の交通費＝月額＋日別の合計（サマリー・勤務一覧・出勤簿）。`PUT /api/works/months` | `worker/lib/works/days.js`、`components/TransportMonth.jsx`、`lib/fare.js` |
+| スタッフ詳細のタブ | 「基本情報｜勤務体系」を画面幅いっぱいの大きなタブにし、それぞれの内容を小さく添えた | `pages/Staff.jsx`、`works.css` |
+
+本番 migration `eworks_overtime_transport_month`（2026-12-08 適用）。
+
 ## 15. データ移行
 
 ### 15-1. 方式

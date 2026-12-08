@@ -2,6 +2,7 @@
 //   スタッフごとの入力方法（works_staff.punch_method）: qr＝本人が QR をかざす／self＝本人が時刻を入力／proxy＝管理者が代理入力
 //   POST /api/works/actuals        { shift_id, start, end, note? }   … 1 件の勤務の出勤・退勤の時刻（'HH:MM'。空文字で消す）
 //   POST /api/works/actuals/plan   { shift_id, note? } | { staff_id, month } … 予定どおりの時刻を入れる（1 件／1 か月分の未入力の日）
+//   POST /api/works/actuals        { shift_id, overtime_minutes?, holiday_minutes? } … 残業・休日時間（分）を手で直す（管理者。null で自動計算に戻す。2026-12-08）
 //   note は管理者の代理入力理由（2026-11-25）。打刻の記録の備考に「代理入力（理由）」として残す
 // 管理者は誰の分でも、入力方法が self の本人は自分の分だけ入力できる。入力は打刻の記録（works_punches）にも残す。
 // 日報（タスク管理）を保存すると、日報の担当名（works_staff.report_name）のスタッフのその日の勤務に時刻を写す（syncFromReport）。
@@ -82,6 +83,21 @@ export async function handleActuals(req) {
     const s = start === undefined ? hm(shift.actual_start) : start
     const e = end === undefined ? hm(shift.actual_end) : end
     if (s && e && e <= s) return json({ error: '退勤は出勤より後の時刻にしてください' }, 400)
+    // 残業・休日時間の手入力（管理者だけ）
+    const extra = {}
+    for (const k of ['overtime_minutes', 'holiday_minutes']) {
+      if (b[k] === undefined) continue
+      if (!ctx.isAdmin) return json({ error: '残業・休日時間は管理者だけが入力できます' }, 403)
+      const v = b[k] === null || b[k] === '' ? null : Number(b[k])
+      if (v !== null && !(Number.isInteger(v) && v >= 0 && v <= 1440)) return json({ error: '残業・休日時間は 0〜24 時間で入力してください' }, 400)
+      extra[k] = v
+    }
+    if (Object.keys(extra).length) {
+      const { error: e } = await supabase.from('works_shifts').update({ ...extra, updated_at: new Date().toISOString() }).eq('id', shift.id)
+      if (e) throw e
+      const h = (v) => (v == null ? '自動' : `${Math.round((v / 60) * 100) / 100}時間`)
+      await log(supabase, ctx, `残業・休日時間を変更: ${shift.work_date}${'overtime_minutes' in extra ? ` 残業 ${h(extra.overtime_minutes)}` : ''}${'holiday_minutes' in extra ? ` 休日 ${h(extra.holiday_minutes)}` : ''}`)
+    }
     const note = proxyNote(ctx, shift, b.note)
     await writeActual(supabase, shift, { start, end }, { method: 'manual', actorId: ctx.user.id, note })
     return json({ ok: true })

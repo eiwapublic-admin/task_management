@@ -166,6 +166,10 @@ export async function handleSchedules(req) {
         return json({ error: '例外休憩が正しくありません' }, 400)
       }
     }
+    // 月額の交通費（定期代など。円。2026-12-08）
+    const rawFee = String(b.monthly_transport_fee ?? '').replace(/[,，円¥￥\s]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    if (rawFee !== '' && (!/^\d+$/.test(rawFee) || Number(rawFee) > 1000000)) return json({ error: '月額の交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
+    const fee = rawFee === '' || Number(rawFee) === 0 ? null : Number(rawFee)
     const row = {
       staff_id: b.staff_id,
       valid_from: b.valid_from,
@@ -174,6 +178,9 @@ export async function handleSchedules(req) {
       break_overrides: overrides,
       holiday_work: !!b.holiday_work,
       commute_allowance: !!b.commute_allowance,
+      // 予定は作るが休日時間として数える曜日（0=日〜6=土。2026-12-08）
+      holiday_weekdays: [...new Set((Array.isArray(b.holiday_weekdays) ? b.holiday_weekdays : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort(),
+      monthly_transport_fee: fee,
       updated_at: new Date().toISOString(),
     }
     const { data, error: e } = await supabase.from('works_staff_schedules').upsert(row, { onConflict: 'staff_id,valid_from' }).select('*').single()

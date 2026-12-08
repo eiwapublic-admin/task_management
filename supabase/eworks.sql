@@ -495,3 +495,42 @@ begin
     execute format('revoke all on %I from anon, authenticated', t);
   end loop;
 end $$;
+
+-- =============================================================================
+-- 残業・休日時間、月額の交通費、休日勤務扱いの曜日（2026-12-08 依頼元の要望）
+--   ・works_shifts.overtime_minutes / holiday_minutes: 管理者が手で直した残業・休日時間（分）。null は自動計算
+--       自動計算: 予定勤務日以外の日（勤務体系で休みの曜日・祝日・休館日・会社休日、休日勤務扱いの曜日）の勤務時間 → 休日時間
+--                 それ以外の日は、予定の時間帯の外で働いた時間（予定より早い出勤・遅い退勤） → 残業時間
+--   ・works_staff_schedules.holiday_weekdays: 予定は作るが、勤務時間を休日時間として数える曜日（0=日〜6=土）
+--   ・works_staff_schedules.monthly_transport_fee: 月額の交通費（定期代など。円）。予定を作るとき、その月の交通費に入れる
+--   ・works_months: スタッフ × 月の交通費（月額分）。その月の交通費 = 月額分 + 日別（works_days）の合計
+--       transport_auto = true は勤務体系の月額から自動で入れた行（予定を作り直すと勤務体系の金額に合わせる）。
+--       管理者が手で直すと false（以後は自動で上書きしない）。後で月締め（皆勤・通勤・状態）の列もここに足す
+-- =============================================================================
+alter table works_shifts add column if not exists overtime_minutes integer check (overtime_minutes is null or overtime_minutes between 0 and 1440);
+alter table works_shifts add column if not exists holiday_minutes  integer check (holiday_minutes  is null or holiday_minutes  between 0 and 1440);
+alter table works_staff_schedules add column if not exists holiday_weekdays smallint[] not null default '{}';
+alter table works_staff_schedules add column if not exists monthly_transport_fee integer check (monthly_transport_fee is null or monthly_transport_fee between 0 and 1000000);
+
+create table if not exists works_months (
+  id             uuid primary key default gen_random_uuid(),
+  staff_id       uuid not null references works_staff(id) on delete cascade,
+  month          text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  transport_fee  integer check (transport_fee is null or transport_fee between 0 and 1000000),
+  transport_note text,
+  transport_auto boolean not null default false,
+  updated_by     uuid references users(id) on delete set null,
+  updated_at     timestamptz not null default now(),
+  unique (staff_id, month)
+);
+create index if not exists works_months_month_idx on works_months (month);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['works_months'] loop
+    execute format('grant select, insert, update, delete on %I to service_role', t);
+    execute format('alter table %I enable row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
+  end loop;
+end $$;

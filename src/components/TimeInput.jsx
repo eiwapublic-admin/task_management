@@ -16,15 +16,32 @@ import { toHalfWidth } from '../lib/halfWidthInput'
 // ローカルの編集バッファ（数字のみの文字列）に切り替える。こうすることで、
 // 保存失敗時のロールバック等で親から value が書き換わった場合も、編集中でなければ
 // 自動的に最新の表示へ追従する（stateの二重管理によるズレを避けるための実装方針）。
-export default function TimeInput({ value, onChange, className, disabled, placeholder = '--:--', ...rest }) {
+//
+// selectOnFocus（2026-12-08 eWorks の実績欄）: 欄に入ったとき中身を全選択して、丸ごと打ち替えやすくする。
+//   フォーカス時の再描画で値が入れ替わるので、描画後に選ぶ。Safari はクリックの mouseup で選択が外れるため、
+//   フォーカス直後の mouseup だけ既定の動きを止める
+export default function TimeInput({ value, onChange, className, disabled, placeholder = '--:--', selectOnFocus = false, ...rest }) {
   const [editingText, setEditingText] = useState(null)
   const [invalid, setInvalid] = useState(false)
 
   const displayValue = editingText !== null ? editingText : value || ''
 
-  function handleFocus() {
+  const [justFocused, setJustFocused] = useState(false)
+
+  function handleFocus(e) {
     setInvalid(false)
     setEditingText((value || '').replace(':', ''))
+    if (selectOnFocus) {
+      const el = e.currentTarget
+      setJustFocused(true)
+      requestAnimationFrame(() => {
+        try {
+          el.select()
+        } catch {
+          // 選択できない環境は何もしない
+        }
+      })
+    }
   }
 
   function handleChange(e) {
@@ -70,6 +87,12 @@ export default function TimeInput({ value, onChange, className, disabled, placeh
       placeholder={placeholder}
       aria-invalid={invalid || undefined}
       onFocus={handleFocus}
+      onMouseUp={(e) => {
+        if (selectOnFocus && justFocused) {
+          e.preventDefault()
+          setJustFocused(false)
+        }
+      }}
       onChange={handleChange}
       onBlur={commit}
       onKeyDown={(e) => {
