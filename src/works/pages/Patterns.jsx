@@ -26,7 +26,7 @@ export default function Patterns() {
       </div>
       {error && <p className="works-error">{error}</p>}
       <div className="ui-table-wrap works-scroll" ref={fillRef}>
-        <table className="ui-table works-clickable">
+        <table className="ui-table works-clickable works-master-table">
           <thead>
             <tr><th className="works-key">タイプ名</th><th>出勤予定</th><th>退勤予定</th><th>テレワーク</th><th>状態</th></tr>
           </thead>

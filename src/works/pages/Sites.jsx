@@ -39,7 +39,7 @@ export default function Sites() {
       {error && <p className="works-error">{error}</p>}
       {qrError && <p className="works-error">{qrError}</p>}
       <div className="ui-table-wrap works-scroll" ref={fillRef}>
-        <table className="ui-table works-clickable">
+        <table className="ui-table works-clickable works-master-table">
           <thead>
             <tr><th className="works-key">作業名称</th><th>作業詳細</th><th>位置</th><th>QR</th><th>状態</th><th /></tr>
           </thead>
