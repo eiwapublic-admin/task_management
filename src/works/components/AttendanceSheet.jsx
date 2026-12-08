@@ -186,7 +186,10 @@ export default function AttendanceSheet({ month, sheet, holidays = {}, companyHo
           {fareTotal > 0 && <b className="att-right-val">{fareTotal.toLocaleString('ja-JP')}</b>}
         </div>
         <div className="att-right" style={{ top: '11.2mm' }}>手当</div>
-        <div className="att-right" style={{ top: '19.9mm' }}>皆勤</div>
+        <div className="att-right" style={{ top: '19.9mm' }}>
+          皆勤
+          {sheet.summary?.perfect && <b className="att-right-val">{sheet.summary.perfect_amount.toLocaleString('ja-JP')}</b>}
+        </div>
         <div className="att-stamp-month">{monthText}</div>
         <div className="att-stamp-name">
           {staff.code} {staff.name}

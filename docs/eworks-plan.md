@@ -825,6 +825,19 @@ Phase 1 の最初に「現場スタッフのホーム〜打刻完了」「カレ
 
 本番 migration `eworks_overtime_transport_month`（2026-12-08 適用）。
 
+2026-12-08 追加（同日の 2 回目の依頼）:
+
+| 項目 | 内容 | ファイル |
+|---|---|---|
+| 勤務一覧 | FileMaker の月締め一覧にならい 通常・残業・休日・皆勤・有休（当月/取得/残）・特休（当月/取得）・交通費計（月額＋日別）の列。行のチェックで選んだスタッフの出勤簿を過去 N か月分まとめて PDF に（`attendance-sheet?staff_ids=`）。「全ての勤務実績を予定通りにセット（代理入力）」 | `pages/Monthly.jsx`、`useAttendanceSheetPdf.jsx`、`sheets.js` |
+| 月のまとめ | `worker/lib/works/summary.js`（monthSummaries）。GET /api/works/shifts の `summary` と出勤簿の `summary`。日の詳細の下に「○月のまとめ」（FileMaker の出勤簿 月締めの右下の総括表） | `summary.js`、`pages/Calendar.jsx`（MonthTotals） |
+| 皆勤手当 | 対象はスタッフごと（`works_staff.perfect_attendance`、勤務体系タブで指定）。金額は設定（`works_settings.perfect_attendance_amount`、既定 3,000）。予定の日数 ≦ 実績の日数でオン（有休にした日は実績がないのでオフ）。`works_months.perfect_attendance` に値があれば固定（FileMaker から移した月） | `summary.js`、`pages/Settings.jsx`、`pages/Staff.jsx` |
+| 勤務体系 | 各曜日のパターンの下に「休日勤務」（赤字）のチェックと交通費。曜日の交通費は予定を作るとき日ごとの交通費（`works_days.transport_auto`=true）に入る。手で入れた・直した日は上書きしない | `pages/Staff.jsx`、`days.js`（applyWeekdayFares） |
+| 休憩 | 勤務体系の適用開始日より前の日も、最初の勤務体系の例外休憩を使う（FileMaker から移した過去の月の時間が合うように） | `plans.js` |
+| FileMaker からの反映 | 10・11月の通勤手当支給額→月額交通費、皆勤フラグ→皆勤（固定）、皆勤の対象 14 名、作業明細の残業・休日時間、0022 の土曜を休日勤務扱い。SQL は project-files `eworks/import-20261208/` | — |
+
+本番 migration `eworks_perfect_attendance_weekday_fares`（2026-12-08 適用）。
+
 ## 15. データ移行
 
 ### 15-1. 方式

@@ -2,6 +2,7 @@
 //
 //   GET  /api/works/attendance-sheet?month=YYYY-MM&staff_id=<uuid|proxy> … 出勤簿 1 人分または
 //        入力方法が「管理者が代理入力」（punch_method='proxy'）の全員分のデータ（管理者）
+//        staff_ids=<uuid,uuid,…> で選んだスタッフの分（勤務一覧の一括出力。2026-12-08）
 //   POST /api/works/pdf-preview?kind=attendance  … 画面で作った PDF を一時保存し、プレビュー用の短時間トークンを返す（管理者）
 //   GET  /api/works/pdf-preview?token=…&filename=… … PDF 本体（iframe から読むためトークンで認証）
 //
@@ -16,6 +17,7 @@ import { requireWorks } from './auth.js'
 import { leaveSummary, loadLeaves, split } from './leave.js'
 import { loadMonthShifts } from './plans.js'
 import { loadMonthDays, loadMonthFares } from './days.js'
+import { monthSummaries } from './summary.js'
 import { monthRange } from './time.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -28,14 +30,17 @@ export async function handleAttendanceSheet(req) {
   const url = new URL(req.url)
   const month = url.searchParams.get('month')
   if (!MONTH_RE.test(String(month || ''))) return json({ error: '月が正しくありません' }, 400)
-  const target = url.searchParams.get('staff_id') || 'proxy'
-  if (target !== 'proxy' && !UUID_RE.test(target)) return json({ error: 'スタッフが正しくありません' }, 400)
+  const many = (url.searchParams.get('staff_ids') || '').split(',').filter(Boolean)
+  const target = many.length ? 'many' : url.searchParams.get('staff_id') || 'proxy'
+  if (target !== 'proxy' && target !== 'many' && !UUID_RE.test(target)) return json({ error: 'スタッフが正しくありません' }, 400)
+  if (many.length > 50 || many.some((id) => !UUID_RE.test(id))) return json({ error: 'スタッフが正しくありません' }, 400)
 
   const supabase = getAdminClient()
   const { from, to } = monthRange(month)
   let q = supabase.from('works_staff').select('id, code, name, status, hired_on, punch_method').order('code')
   // 一括: 代理入力の在籍・休職のスタッフ（退職者と、その月より後の入社の人は除く）
   if (target === 'proxy') q = q.eq('punch_method', 'proxy').neq('status', 'retired')
+  else if (target === 'many') q = q.in('id', many)
   else q = q.eq('id', target)
   const { data: staffRows, error: e1 } = await q
   if (e1) throw e1
@@ -45,13 +50,15 @@ export async function handleAttendanceSheet(req) {
   }
 
   const ids = staffList.map((s) => s.id)
+  const { data: settings } = await supabase.from('works_settings').select('*').eq('id', 1).maybeSingle()
   const [{ items, holidays, companyHolidays }, leaveRows, days, monthFares] = await Promise.all([
-    loadMonthShifts(supabase, month, { staffIds: ids }),
+    loadMonthShifts(supabase, month, { staffIds: ids, settings: settings || undefined }),
     loadLeaves(supabase, ids.length === 1 ? ids[0] : null),
     loadMonthDays(supabase, month, ids),
     loadMonthFares(supabase, month, ids),
   ])
   const leavesBy = split(leaveRows)
+  const summary = await monthSummaries(supabase, month, { items, staffIds: ids, days, monthFares, settings: settings || {} }).catch(() => ({}))
   const sheets = staffList.map((s) => {
     const { paid = [], special = [] } = leavesBy[s.id] || {}
     return {
@@ -61,6 +68,8 @@ export async function handleAttendanceSheet(req) {
       days: days[s.id] || {},
       // 月額の交通費（定期代など）{ transport_fee, transport_note } | null
       month_fare: monthFares[s.id] || null,
+      // 月のまとめ（皆勤・交通費など。summary.js）
+      summary: summary[s.id] || null,
       // 有休の内訳はその月の末日時点（現行の出勤簿と同じく、月の分を「内 当月」に出す）
       leave: leaveSummary(s, paid, special, to),
       paid_days: paid.filter((d) => d >= from && d <= to),

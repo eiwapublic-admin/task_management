@@ -20,7 +20,8 @@ import { closedDaysInRange } from '../closedDays.js'
 import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { log } from './masters.js'
-import { applyMonthlyFares, loadMonthDays, loadMonthFares } from './days.js'
+import { applyMonthlyFares, applyWeekdayFares, loadMonthDays, loadMonthFares } from './days.js'
+import { monthSummaries } from './summary.js'
 import { pushToStaff } from './push.js'
 import { addMonths, dow, monthRange, overtimeHoliday, shiftMinutes, todayJst } from './time.js'
 
@@ -157,15 +158,17 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
   const ids = [...new Set(shifts.map((s) => s.staff_id))]
   const [{ data: schedules }, { data: staffRows }] = ids.length
     ? await Promise.all([
-        supabase.from('works_staff_schedules').select('*').in('staff_id', ids).lte('valid_from', to).order('valid_from'),
+        supabase.from('works_staff_schedules').select('*').in('staff_id', ids).order('valid_from'),
         supabase.from('works_staff').select('id, closed_day_work').in('id', ids),
       ])
     : [{ data: [] }, { data: [] }]
   const staffMap = new Map((staffRows || []).map((r) => [r.id, r]))
   const siteMap = new Map((sites || []).map((s) => [s.id, s]))
   const items = shifts.map((s) => {
-    const sch = scheduleAt((schedules || []).filter((x) => x.staff_id === s.staff_id), s.work_date)
-    const override = (sch?.break_overrides || []).find((o) => o.dow === dow(s.work_date)) || null
+    const mineSch = (schedules || []).filter((x) => x.staff_id === s.staff_id)
+    const sch = scheduleAt(mineSch, s.work_date)
+    // 例外の休憩は、勤務体系の適用開始日より前の日（FileMaker から移した過去の月など）も最初の勤務体系のものを使う（2026-12-08）
+    const override = ((sch || mineSch[0])?.break_overrides || []).find((o) => o.dow === dow(s.work_date)) || null
     const opts = { windows: settings.break_windows || [], override }
     const calc = shiftMinutes(s.plan_start, s.plan_end, opts)
     const site = siteMap.get(s.site_id)
@@ -241,6 +244,13 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
     // 勤務体系の月額の交通費（月初に有効な勤務体系。月の途中から始まる人はその勤務体系）をこの月の交通費に入れる（2026-12-08）
     const feeSch = scheduleAt(mine, from) || mine[0]
     fees[s.id] = feeSch?.monthly_transport_fee || null
+    // 曜日ごとの交通費（その日に有効な勤務体系の金額）を予定の日に入れる（2026-12-08）
+    const dayFees = {}
+    for (const r of rows) {
+      const f = scheduleAt(mine, r.work_date)?.weekday_transport_fees?.[dow(r.work_date)]
+      if (f) dayFees[r.work_date] = f
+    }
+    await applyWeekdayFares(supabase, s.id, month, dayFees)
     if (reason) skipped.push({ code: s.code, name: s.name, reason })
     else created.push({ code: s.code, name: s.name, days: n })
   }
@@ -351,6 +361,11 @@ export async function handleShifts(req) {
       loadMonthFares(supabase, month, staffIds),
       lq,
     ])
+    // 月のまとめ（通常・残業・休日、皆勤、交通費、有休。2026-12-08）{ [staff_id]: {...} }
+    const summary = await monthSummaries(supabase, month, { items, staffIds, days, monthFares, settings }).catch((err) => {
+      console.error('works 月のまとめに失敗:', err)
+      return {}
+    })
     // 有休・特休の取得日 { [staff_id]: { [日付]: { paid: id, special: id } } }（日の詳細のボタン・カレンダーの印。2026-12-08）
     const leaves = {}
     for (const r of leaveRows || []) (((leaves[r.staff_id] ||= {})[r.leave_date] ||= {})[r.kind] = r.id)
@@ -370,6 +385,8 @@ export async function handleShifts(req) {
       // 月額の交通費 { [staff_id]: { transport_fee, transport_note, transport_auto } }。その月の交通費 = 月額 + 日別の合計
       month_fares: monthFares,
       leaves,
+      summary,
+      perfect_attendance_amount: settings.perfect_attendance_amount ?? 3000,
       staff,
       last_auto_month: ctx.isAdmin ? settings.last_auto_month || null : undefined,
     })

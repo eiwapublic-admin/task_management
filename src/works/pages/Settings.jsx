@@ -272,6 +272,17 @@ export default function Settings() {
         <SaveError s={status.schedule} />
       </div>
       <div className="ui-card" style={{ marginTop: 12 }}>
+        <CardTitle s={status.allowance}>手当</CardTitle>
+        <div className="works-grid-2">
+          <label className="ui-field">
+            <span>皆勤手当の金額（円）</span>
+            <input className="ui-input" inputMode="numeric" {...numberField('perfect_attendance_amount', 'allowance')} />
+          </label>
+        </div>
+        <p className="ui-note" style={{ margin: 0 }}>皆勤手当の対象のスタッフ（スタッフの「勤務体系」タブで指定）が、予定の日をすべて勤務した月に付きます。</p>
+        <SaveError s={status.allowance} />
+      </div>
+      <div className="ui-card" style={{ marginTop: 12 }}>
         <CardTitle s={status.alerts}>要確認</CardTitle>
         <p className="ui-note" style={{ marginTop: 0 }}>未出勤・退勤漏れは、入力方法が「QR」でアプリに登録済みのスタッフだけを見ます。位置の不一致は、現場の緯度・経度を登録した現場だけで判定します（許容距離は現場ごと。既定 300m）。</p>
         <div className="works-grid-2">
