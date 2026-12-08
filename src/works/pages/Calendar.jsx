@@ -45,6 +45,7 @@ export default function Calendar() {
   const [leaveVersion, setLeaveVersion] = useState(0)
   const [fareOpen, setFareOpen] = useState(false)
   const sheetPdf = useAttendanceSheetPdf()
+  const [printMonths, setPrintMonths] = useState(3)
 
   const load = useCallback(() => {
     const q = new URLSearchParams({ month })
@@ -142,6 +143,21 @@ export default function Calendar() {
                   <button type="button" className="btn-primary works-btn-accent works-print-btn" disabled={busy || sheetPdf.busy} onClick={() => sheetPdf.open(month, current.id)} title="出勤簿を印刷" aria-label="出勤簿を印刷">
                     <TabIcon name="printer" size={20} />
                   </button>
+                  {/* そのスタッフの過去 N か月分（この月まで）の出勤簿をまとめて印刷（2026-12-08） */}
+                  <span className="works-multi-print">
+                    <select className="ui-select" value={printMonths} onChange={(e) => setPrintMonths(Number(e.target.value))} aria-label="まとめて印刷する月数">
+                      {[2, 3, 4, 6, 12].map((n) => <option key={n} value={n}>過去{n}か月</option>)}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn-plain"
+                      disabled={busy || sheetPdf.busy}
+                      onClick={() => sheetPdf.openMany(Array.from({ length: printMonths }, (_, i) => addMonths(month, i - printMonths + 1)), [current.id])}
+                      title={`${monthLabel(addMonths(month, 1 - printMonths))}〜${monthLabel(month)}の出勤簿を 1 つの PDF にします`}
+                    >
+                      まとめて印刷
+                    </button>
+                  </span>
                   <button type="button" className="works-link-blue" disabled={busy} onClick={() => generate(true)}>{busy ? '作成中…' : '予定再作成'}</button>
                 </>
               )}

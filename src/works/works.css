@@ -1440,7 +1440,6 @@
 }
 .ui-table thead th.works-pick,
 .ui-table tfoot th.works-pick { z-index: 3; }
-.works-monthly .works-key { left: 36px; }
 
 /* 日の詳細: 当月のまとめ（2026-12-08） */
 .works-month-totals {
@@ -1482,4 +1481,63 @@
   .works-week-day > .ui-field > .ui-select { flex: 1 1 auto; min-width: 0; }
   .works-week-fare { flex-direction: row; align-items: center; gap: 6px; }
   .works-week-fare .ui-input { width: 7em; }
+}
+
+/* 勤務一覧（2026-12-08 2 回目）: 横スクロールしない幅、⚠️、凡例 */
+.works-monthly-legend { text-align: right; font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: 2px; }
+.works-monthly-compact th,
+.works-monthly-compact td { padding-left: 6px; padding-right: 6px; }
+.works-alert-mark {
+  margin-right: 4px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  font-size: 1.05em;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.works-multi-print { display: inline-flex; gap: 4px; align-items: center; }
+.works-multi-print .ui-select { width: auto; }
+
+/* 勤務体系の曜日別の設定（2026-12-08）: 1 行 = 曜日・祝日・休館日。DOM は列ごとに並べ、タブキーが縦に進むようにする */
+.works-sched-grid {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr) 5em 8em;
+  grid-template-rows: repeat(11, auto);
+  grid-auto-flow: column;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.works-sched-grid > * {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-subtle, #e5e5e5);
+}
+.works-sched-head {
+  background: var(--bg-subtle);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  min-height: 32px;
+}
+.works-sched-head.is-red { color: #c0392b; justify-content: center; }
+.works-sched-label { font-weight: 700; }
+.works-sched-label.is-special,
+.works-sched-label.is-month { color: var(--works-accent-deep); }
+.works-sched-grid > .works-sched-label.is-month,
+.works-sched-grid > :nth-child(11n) { border-bottom: none; border-top: 2px solid var(--border-strong); background: var(--works-accent-soft); }
+.works-sched-cell.is-center { justify-content: center; }
+.works-sched-cell .ui-select { width: 100%; }
+.works-sched-fee { width: 100%; text-align: right; }
+.works-sched-note { font-size: var(--fs-xs); color: var(--text-muted); }
+.works-holiday-box { width: 20px; height: 20px; accent-color: #c0392b; }
+.works-week-9 { grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); }
+@media (max-width: 640px) {
+  .works-sched-grid { grid-template-columns: 3.5em minmax(0, 1fr) 3.8em 5.5em; }
+  .works-sched-grid > * { padding: 4px; }
+  .works-sched-head { font-size: var(--fs-xs); }
 }

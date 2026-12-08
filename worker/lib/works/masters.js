@@ -172,7 +172,14 @@ export async function handleSchedules(req) {
     if (rawFee !== '' && (!/^\d+$/.test(rawFee) || Number(rawFee) > 1000000)) return json({ error: '月額の交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
     const fee = rawFee === '' || Number(rawFee) === 0 ? null : Number(rawFee)
     const wfees = []
-    for (let i = 0; i < 7; i++) {
+    // 祝日・休館日の行の出勤パターン（null = 休み、'weekday' = 曜日どおり、uuid）
+    const special = {}
+    for (const k of ['holiday', 'closed']) {
+      const v = b.special_patterns?.[k] || null
+      if (v && v !== 'weekday' && !UUID_RE.test(v)) return json({ error: '祝日・休館日の出勤パターンが正しくありません' }, 400)
+      special[k] = v
+    }
+    for (let i = 0; i < 9; i++) {
       const raw = String((Array.isArray(b.weekday_transport_fees) ? b.weekday_transport_fees[i] : '') ?? '').replace(/[,，円¥￥\s]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
       if (raw !== '' && (!/^\d+$/.test(raw) || Number(raw) > 1000000)) return json({ error: '曜日ごとの交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
       wfees.push(raw === '' || Number(raw) === 0 ? null : Number(raw))
@@ -183,12 +190,12 @@ export async function handleSchedules(req) {
       main_site_id: b.main_site_id && UUID_RE.test(b.main_site_id) ? b.main_site_id : null,
       weekday_pattern_ids: ids.map((v) => v || null),
       break_overrides: overrides,
-      holiday_work: !!b.holiday_work,
-      commute_allowance: !!b.commute_allowance,
       // 予定は作るが休日時間として数える曜日（0=日〜6=土。2026-12-08）
-      holiday_weekdays: [...new Set((Array.isArray(b.holiday_weekdays) ? b.holiday_weekdays : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort(),
+      // 0〜6 = 日〜土、7 = 祝日、8 = 休館日（plans.js の dayRule）
+      holiday_weekdays: [...new Set((Array.isArray(b.holiday_weekdays) ? b.holiday_weekdays : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 8))].sort(),
+      special_patterns: special,
       monthly_transport_fee: fee,
-      // 曜日ごとの交通費（円。日〜土の 7 要素、null はなし）。予定を作るとき日ごとの交通費に入れる（2026-12-08）
+      // 曜日ごとの交通費（円。日〜土・祝日・休館日の 9 要素、null はなし）。予定を作るとき日ごとの交通費に入れる（2026-12-08）
       weekday_transport_fees: wfees,
       updated_at: new Date().toISOString(),
     }
