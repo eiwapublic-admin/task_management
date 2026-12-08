@@ -58,12 +58,15 @@ export function dayRule(sch, date, ctx) {
   const w = dow(date)
   const hol = (sch?.holiday_weekdays || []).map(Number)
   const fees = sch?.weekday_transport_fees || []
-  if (slot < 7) return { slot, patternId: sch?.weekday_pattern_ids?.[w] || null, holiday: hol.includes(w), fee: fees[w] || null }
+  // 勤務場所: その行の例外の現場（2026-12-08）、なければ主な現場
+  const sites = sch?.weekday_site_ids || []
+  const main = sch?.main_site_id || null
+  if (slot < 7) return { slot, patternId: sch?.weekday_pattern_ids?.[w] || null, holiday: hol.includes(w), fee: fees[w] || null, siteId: sites[w] || main }
   const v = (sch?.special_patterns || {})[SPECIAL_KEY[slot]] || null
   if (v === 'weekday') {
-    return { slot, patternId: sch?.weekday_pattern_ids?.[w] || null, holiday: hol.includes(slot) || hol.includes(w), fee: fees[slot] || fees[w] || null }
+    return { slot, patternId: sch?.weekday_pattern_ids?.[w] || null, holiday: hol.includes(slot) || hol.includes(w), fee: fees[slot] || fees[w] || null, siteId: sites[slot] || sites[w] || main }
   }
-  return { slot, patternId: v, holiday: hol.includes(slot), fee: fees[slot] || null }
+  return { slot, patternId: v, holiday: hol.includes(slot), fee: fees[slot] || null, siteId: sites[slot] || main }
 }
 
 // 予定勤務日以外の日か（その日の勤務時間を休日時間として数える。2026-12-08）
@@ -96,7 +99,7 @@ export function buildStaffMonth({ staff, schedules, patterns, holidays, companyH
     if (!p) continue
     rows.push({
       work_date: date,
-      site_id: sch?.main_site_id || null,
+      site_id: rule.siteId,
       pattern_id: pid,
       plan_start: p.start_time.slice(0, 5),
       plan_end: p.end_time.slice(0, 5),
