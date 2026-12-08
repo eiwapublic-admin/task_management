@@ -4,6 +4,8 @@
 //
 //   皆勤: 皆勤手当の対象のスタッフ（works_staff.perfect_attendance）で、予定の日数 ≦ 実績の日数ならオン。
 //         実績の日数 = 出勤・退勤がそろった勤務のある日の数。有休にした日は実績が入らないので、予定 ＞ 実績になりオフに戻る。
+//         有給休暇・特別休暇の日は、実績（予定どおりの時刻）があっても実績の日数に入れない（2026-12-08 依頼元の決定）。
+//         時間は予定どおり働いたものとして数える（実績が無ければ予定の時間を通常時間に足す）
 //         works_months.perfect_attendance に値があればそれを使う（FileMaker から移した月など）
 import { leaveSummary, loadLeaves, split } from './leave.js'
 import { monthRange } from './time.js'
@@ -29,23 +31,26 @@ export async function monthSummaries(supabase, month, { items, staffIds = null, 
   const out = {}
   for (const st of staff || []) {
     const mine = items.filter((s) => s.staff_id === st.id)
+    const { paid = [], special = [] } = leavesBy[st.id] || {}
+    const leaveDates = new Set([...paid, ...special].filter((d) => d.startsWith(month)))
     const planDays = new Set(mine.map((s) => s.work_date))
-    const actualDays = new Set(mine.filter((s) => s.actual_start && s.actual_end).map((s) => s.work_date))
+    const actualDays = new Set(mine.filter((s) => s.actual_start && s.actual_end && !leaveDates.has(s.work_date)).map((s) => s.work_date))
     const worked = mine.filter((s) => s.actual_minutes != null)
+    const leaveOnly = mine.filter((s) => s.actual_minutes == null && leaveDates.has(s.work_date))
     const sum = (arr, f) => arr.reduce((a, s) => a + (f(s) || 0), 0)
     const fareDays = Object.values(days[st.id] || {}).reduce((a, d) => a + (d.transport_fee || 0), 0)
     const fareMonth = monthFares[st.id]?.transport_fee || 0
     const auto = planDays.size > 0 && actualDays.size >= planDays.size
     const perfect = st.perfect_attendance ? (override.has(st.id) ? override.get(st.id) : auto) : null
-    const { paid = [], special = [] } = leavesBy[st.id] || {}
     const lv = leaveSummary(st, paid, special, to)
     out[st.id] = {
       plan_days: planDays.size,
-      actual_days: actualDays.size,
+      actual_days: actualDays.size, // 有休・特休の日は入れない
+      leave_days: [...leaveDates].filter((d) => planDays.has(d)).length, // 予定のある日のうち有休・特休の日
       plan_minutes: sum(mine, (s) => s.minutes),
-      actual_minutes: sum(worked, (s) => s.actual_minutes),
+      actual_minutes: sum(worked, (s) => s.actual_minutes) + sum(leaveOnly, (s) => s.minutes),
       // 通常・残業・休日は実績のある勤務で数える（残業・休日を手で入れた勤務は実績がなくても数える）
-      normal: sum(worked, (s) => s.normal),
+      normal: sum(worked, (s) => s.normal) + sum(leaveOnly, (s) => s.minutes),
       overtime: sum(mine, (s) => s.overtime),
       holiday: sum(mine, (s) => s.holiday),
       perfect_eligible: !!st.perfect_attendance,

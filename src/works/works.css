@@ -1174,7 +1174,8 @@
 }
 
 /* 日の詳細: 見出しの右の「休暇を申請する」、予定の行の右端の「変更」「削除」 */
-.works-modal-head-extra { margin-left: auto; }
+.works-modal-head-extra { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.works-head-btn { white-space: nowrap; }
 .works-modal-head-extra + .icon-btn-close { margin-left: 0; }
 .works-leave-btn {
   display: inline-flex;
@@ -1552,3 +1553,25 @@
 .works-sched-from { flex: 0 0 11em; }
 .works-sched-perfect { flex: 0 0 auto; padding-bottom: 10px; white-space: nowrap; }
 .works-sched-main { flex: 1 1 14em; min-width: 0; }
+
+/* スタッフ別の「n月のまとめ」（勤務・手当と交通費・有給休暇のカード。2026-12-08） */
+.works-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16em, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.works-sum-card { margin: 0; }
+.works-sum-head { font-weight: 700; color: var(--works-accent-deep); margin-bottom: 4px; }
+.works-sum-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--border-strong);
+}
+.works-sum-row > span { color: var(--text-muted); white-space: nowrap; }
+.works-sum-row > b { text-align: right; }
+.works-sum-row small { display: block; font-weight: 400; font-size: var(--fs-xs); }
+.works-icon-wrap { line-height: 0; }

@@ -6,7 +6,8 @@ import { useState } from 'react'
 import { api } from '../lib/api.js'
 import TimeInput from '../../components/TimeInput.jsx'
 
-export default function ActualEditor({ shift, onSaved, compact = false, proxy = false }) {
+// hideAsPlanned: 「←予定通り」を出さない（日の詳細では見出しに「予定通り」がある。2026-12-08）
+export default function ActualEditor({ shift, onSaved, compact = false, proxy = false, hideAsPlanned = false }) {
   const [start, setStart] = useState(shift.actual_start || '')
   const [end, setEnd] = useState(shift.actual_end || '')
   const [reason, setReason] = useState('')
@@ -51,9 +52,9 @@ export default function ActualEditor({ shift, onSaved, compact = false, proxy = 
           <span>退勤</span>
           <TimeInput className="ui-input" value={end} onChange={setEnd} selectOnFocus aria-label="退勤の時刻" />
         </label>
-        <button type="button" className="btn-plain works-asplan" disabled={busy} onClick={asPlanned} title={`予定の時刻（${shift.plan_start}〜${shift.plan_end}）を入れて保存します`}>
+        {!hideAsPlanned && <button type="button" className="btn-plain works-asplan" disabled={busy} onClick={asPlanned} title={`予定の時刻（${shift.plan_start}〜${shift.plan_end}）を入れて保存します`}>
           ←予定通り
-        </button>
+        </button>}
       </div>
       <TimeHint />
       {proxy && (

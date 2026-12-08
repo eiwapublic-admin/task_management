@@ -11,6 +11,7 @@ import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { log } from './masters.js'
 import { adoptedTime, monthRange, todayJst } from './time.js'
+import { scheduledFees } from './plans.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -143,6 +144,8 @@ export async function handleActualsPlan(req) {
       const note = b.shift_id ? proxyNote(ctx, s, b.note, '予定通り') : '予定通り'
       if (await writeActual(supabase, s, { start, end }, { method: 'manual', actorId: ctx.user.id, note })) count++
     }
+    // 交通費も勤務体系どおりに入れる（2026-12-08 依頼元の要望）。その日の交通費が未入力の日だけ（手で入れた金額は変えない）
+    await fillScheduledFares(supabase, shifts[0].staff_id, [...new Set(shifts.map((s) => s.work_date))])
     if (!b.shift_id) {
       const { data: st } = await supabase.from('works_staff').select('code').eq('id', shifts[0].staff_id).maybeSingle()
       await log(supabase, ctx, `実績を予定通りに一括入力: ${st?.code || ''} ${b.month}（${count} 日）`)
@@ -151,6 +154,24 @@ export async function handleActualsPlan(req) {
   } catch (err) {
     console.error('works actuals plan 失敗:', err)
     return json({ error: '処理に失敗しました' }, 500)
+  }
+}
+
+async function fillScheduledFares(supabase, staffId, dates) {
+  try {
+    const fees = await scheduledFees(supabase, staffId, dates)
+    const want = Object.keys(fees)
+    if (!want.length) return
+    const { data: have } = await supabase.from('works_days').select('work_date').eq('staff_id', staffId).in('work_date', want)
+    const taken = new Set((have || []).map((r) => r.work_date))
+    const rows = want
+      .filter((d) => !taken.has(d))
+      .map((d) => ({ staff_id: staffId, work_date: d, transport_fee: fees[d], transport_note: '曜日別（勤務体系）', transport_auto: true, updated_at: new Date().toISOString() }))
+    if (!rows.length) return
+    const { error } = await supabase.from('works_days').insert(rows)
+    if (error) console.error('works_days 予定通りの交通費の反映に失敗:', error.message)
+  } catch (e) {
+    console.error('works 予定通りの交通費の反映に失敗:', e)
   }
 }
 

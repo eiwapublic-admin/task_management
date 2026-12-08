@@ -11,6 +11,7 @@ import { addMonths, dow, hoursLabel, monthRange, todayJst } from '../../../worke
 import KeyCell from '../components/KeyCell.jsx'
 import DayAlerts from '../components/DayAlerts.jsx'
 import LeaveRequestForm from '../components/LeaveRequestForm.jsx'
+import MonthWorkCards from '../components/MonthWorkCards.jsx'
 import StaffLeavePanel from '../components/StaffLeavePanel.jsx'
 import useAttendanceSheetPdf from '../components/useAttendanceSheetPdf.jsx'
 import TabIcon from '../components/TabIcons.jsx'
@@ -183,7 +184,13 @@ export default function Calendar() {
       {data && staffId !== 'all' && staffId && (
         <MonthGrid data={data} month={month} alerts={alerts} days={data.days?.[staffId] || {}} leaves={data.leaves?.[staffId] || {}} onDay={(d) => setDay(d)} />
       )}
-      {isAdmin && current && <StaffLeavePanel staff={current} version={leaveVersion} onLoaded={setLeaveSummary} />}
+      {isAdmin && current && <StaffLeavePanel staff={current} month={month} sm={data?.summary?.[current.id]} version={leaveVersion} onLoaded={setLeaveSummary} />}
+      {!isAdmin && staffId && data?.summary?.[staffId] && (
+        <section className="works-leave-panel">
+          <h2 className="works-subtitle">{Number(month.slice(5))}月のまとめ</h2>
+          <div className="works-sum-grid"><MonthWorkCards sm={data.summary[staffId]} /></div>
+        </section>
+      )}
       {day && (
         <DayModal
           date={day}
@@ -392,6 +399,22 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
       setError(e.message)
     }
   }
+  // 「予定通り」（見出しのボタン。2026-12-08 依頼元の要望で実績の欄から移した）: この日の勤務すべてに予定の時刻を入れる
+  const [busy, setBusy] = useState(false)
+  const planAble = actualEditable && shifts.length > 0 && (editable || date <= todayJst())
+  const asPlanned = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      for (const s of shifts) await api('/api/works/actuals/plan', { method: 'POST', body: { shift_id: s.id } })
+      onSaved()
+      setLogVersion((v) => v + 1)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
   const remove = async (s) => {
     const msg = s.source === 'auto' ? 'この予定を削除します。\n勤務体系から自動で作った予定なので、「作り直す」と元に戻ります。よろしいですか？' : 'この予定を削除します。よろしいですか？'
     if (!window.confirm(msg)) return
@@ -408,12 +431,20 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
       title={title}
       onClose={onClose}
       headExtra={
-        editable && onLeave && !edit ? (
-          <button type="button" className="btn-primary works-btn-accent works-leave-btn" onClick={() => onLeave(date)}>
-            <TabIcon name="coffee" size={18} />
-            <span className="works-pc-only">休暇を申請する</span>
-            <span className="works-phone-only">休暇申請</span>
-          </button>
+        !edit && (planAble || (editable && onLeave)) ? (
+          <>
+            {planAble && (
+              <button type="button" className="btn-plain works-head-btn" disabled={busy} onClick={asPlanned} title="この日の出勤・退勤に予定の時刻を入れて保存します（交通費も勤務体系どおり）">
+                予定通り
+              </button>
+            )}
+            {editable && onLeave && (
+              <button type="button" className="btn-primary works-btn-accent works-leave-btn" onClick={() => onLeave(date)}>
+                <span className="works-pc-only works-icon-wrap"><TabIcon name="coffee" size={18} /></span>
+                <span>休暇申請</span>
+              </button>
+            )}
+          </>
         ) : null
       }
     >
@@ -468,8 +499,10 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
             <div className="works-actual-box">
               <div className="works-muted" style={{ fontSize: 'var(--fs-xs)' }}>実績（出勤・退勤の時刻）{proxy ? '（代理入力）' : ''}</div>
               <ActualEditor
+                key={`${s.id}-${s.actual_start}-${s.actual_end}`}
                 shift={s}
                 compact
+                hideAsPlanned
                 proxy={proxy}
                 onSaved={() => {
                   onSaved()
@@ -521,7 +554,6 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
       )}
       {staffId && staffId !== 'all' && !edit && <DayFare date={date} staffId={staffId} value={data.days?.[staffId]?.[date]} editable={editable} onSaved={onSaved} />}
       {staffId && staffId !== 'all' && !edit && <PunchLog date={date} staffId={staffId} editable={editable} version={logVersion} />}
-      {staffId && staffId !== 'all' && !edit && data.summary?.[staffId] && <MonthTotals month={date.slice(0, 7)} sm={data.summary[staffId]} />}
       {error && <div className="works-error">{error}</div>}
     </Modal>
   )
@@ -639,40 +671,6 @@ function ExtraHours({ shift: s, onSaved }) {
         {manual ? '（手で直した値）' : '（自動計算）'}
       </div>
       {error && <div className="works-error">{error}</div>}
-    </div>
-  )
-}
-
-// 当月のまとめ（2026-12-08 依頼元の要望。FileMaker の出勤簿 月締めの右下の総括表にならう）
-const h2 = (min) => ((min || 0) / 60).toFixed(2)
-const yen = (n) => `${Number(n || 0).toLocaleString('ja-JP')}円`
-function MonthTotals({ month, sm }) {
-  const p = sm.leave?.period
-  return (
-    <div className="works-month-totals">
-      <strong>{Number(month.slice(5))}月のまとめ</strong>
-      <div className="works-month-totals-grid">
-        <div>
-          <div><span>予定日数</span><b>{sm.plan_days}日</b></div>
-          <div><span>実績日数</span><b>{sm.actual_days}日</b></div>
-          <div><span>通常時間</span><b>{h2(sm.normal)}</b></div>
-          <div><span>残業時間</span><b>{h2(sm.overtime)}</b></div>
-          <div><span>休日時間</span><b>{h2(sm.holiday)}</b></div>
-        </div>
-        <div>
-          <div><span>皆勤</span><b>{sm.perfect == null ? <span className="works-muted">対象外</span> : sm.perfect ? `✓ ${yen(sm.perfect_amount)}` : 'なし'}</b></div>
-          <div><span>月額交通費</span><b>{yen(sm.fare_month)}</b></div>
-          <div><span>日別交通費</span><b>{yen(sm.fare_days)}</b></div>
-          <div><span>交通費計</span><b>{yen(sm.fare_total)}</b></div>
-        </div>
-        <div>
-          <div><span>繰越有休日数</span><b>{p ? p.carry : '—'}</b></div>
-          <div><span>今期間付与日数</span><b>{p ? p.grant : '—'}</b></div>
-          <div><span>取得済日数</span><b>{p ? `${p.taken}（当月 ${sm.leave.month_paid}）` : sm.leave?.month_paid || '—'}</b></div>
-          <div><span>残日数</span><b>{p ? p.remain : '—'}</b></div>
-          <div><span>特別休暇日数</span><b>{p ? `${p.special_taken}（当月 ${sm.leave.month_special}）` : '—'}</b></div>
-        </div>
-      </div>
     </div>
   )
 }
