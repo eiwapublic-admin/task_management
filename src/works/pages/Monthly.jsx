@@ -25,6 +25,16 @@ function monthLabel(ym) {
   return `${y}年${Number(m)}月`
 }
 
+// 皆勤の欄（2026-12-09 依頼元の要望）: －＝皆勤手当の対象外、✓＝皆勤、×＝皆勤ではない。
+//   月の途中は実績がそろっていないので、手で固定した月を除き × は月が終わってから出す
+function PerfectMark({ sm, monthOver }) {
+  if (!sm) return ''
+  if (!sm.perfect_eligible) return <span className="works-muted" title="皆勤手当の対象外">－</span>
+  if (sm.perfect) return <span className="works-perfect" title="皆勤">✓</span>
+  if (!monthOver && !sm.perfect_overridden) return ''
+  return <span className="works-not-perfect" title="皆勤ではありません">×</span>
+}
+
 export default function Monthly() {
   const fillRef = useFillHeight()
   const navigate = useNavigate()
@@ -160,15 +170,23 @@ export default function Monthly() {
             <table className="ui-table works-monthly works-monthly-compact works-clickable">
               <thead>
                 <tr>
-                  <th className="works-key">氏名</th>
-                  <th className="num">勤務日数<br /><span className="works-sub-head">実績/予定</span></th>
-                  <th className="num">勤務時間<br /><span className="works-sub-head">実績/予定</span></th>
-                  <th className="num">勤務時間の内<br /><span className="works-sub-head">残業｜休日</span></th>
-                  <th className="center">皆勤<HelpTip text="皆勤手当の対象のスタッフで、予定の日数 ≦ 実績の日数（出勤・退勤がそろった日）なら付きます。金額は設定の「手当」。" /></th>
-                  <th className="num">有休<br /><span className="works-sub-head">当月/残</span></th>
-                  <th className="num">特休<br /><span className="works-sub-head">当月</span></th>
-                  <th className="num">交通費<HelpTip text="この月の交通費（円）＝月額（定期代など）＋日ごとの交通費の合計です。" /></th>
-                  <th />
+                  <th className="works-key" rowSpan={2}>氏名</th>
+                  <th className="center works-group" colSpan={2}>勤務日数</th>
+                  <th className="center works-group" colSpan={2}>勤務時間</th>
+                  <th className="num" rowSpan={2}>勤務時間の内<br /><span className="works-sub-head">残業｜休日</span></th>
+                  <th className="center" rowSpan={2}>皆勤<HelpTip text="✓：皆勤（予定の日数 ≦ 実績の日数）、×：皆勤ではない、－：皆勤手当の対象外のスタッフ。有休・特休の日は実績の日数に入れません。月の途中は、月が終わるまで × を出しません。金額は設定の「手当」。" /></th>
+                  <th className="center works-group" colSpan={2}>有休</th>
+                  <th className="num" rowSpan={2}>特休<br /><span className="works-sub-head">当月</span></th>
+                  <th className="num" rowSpan={2}>交通費<HelpTip text="この月の交通費（円）＝月額（定期代など）＋日ごとの交通費の合計です。" /></th>
+                  <th rowSpan={2} />
+                </tr>
+                <tr className="works-head-sub">
+                  <th className="num works-col-actual">実績</th>
+                  <th className="num">予定</th>
+                  <th className="num works-col-actual">実績</th>
+                  <th className="num">予定</th>
+                  <th className="num">当月</th>
+                  <th className="num">残</th>
                 </tr>
               </thead>
               <tbody>
@@ -199,23 +217,25 @@ export default function Monthly() {
                       >
                         {r.status === 'leave' && <span className="ui-badge is-warn" style={{ marginLeft: 6 }}>休職</span>}
                       </KeyCell>
-                      <td className="num works-nowrap" title={sm?.leave_days ? `有休・特休の ${sm.leave_days} 日は実績の日数に入れていません（皆勤の判定のため）` : undefined}>
-                        {sm?.plan_days ? (
-                          <><span className={monthOver && sm.actual_days < sm.plan_days ? 'works-diff' : ''}>{sm.actual_days}</span>/{sm.plan_days}</>
-                        ) : (
-                          <span className={r.status === 'active' ? 'works-none' : 'works-muted'}>未作成</span>
-                        )}
-                      </td>
-                      <td className="num works-nowrap">{sm?.plan_days ? `${hours2(sm.actual_minutes)}/${hours2(sm.plan_minutes)}` : ''}</td>
+                      {sm?.plan_days ? (
+                        <>
+                          <td className="num works-col-actual" title={sm.leave_days ? `有休・特休の ${sm.leave_days} 日は実績の日数に入れていません（皆勤の判定のため）` : undefined}>
+                            <span className={monthOver && sm.actual_days < sm.plan_days ? 'works-diff' : ''}>{sm.actual_days}</span>
+                          </td>
+                          <td className="num">{sm.plan_days}</td>
+                          <td className="num works-col-actual">{hours2(sm.actual_minutes)}</td>
+                          <td className="num">{hours2(sm.plan_minutes)}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="num" colSpan={2}><span className={r.status === 'active' ? 'works-none' : 'works-muted'}>未作成</span></td>
+                          <td className="num" colSpan={2} />
+                        </>
+                      )}
                       <td className="num works-nowrap">{sm && (sm.overtime || sm.holiday) ? `${hours2(sm.overtime)}｜${hours2(sm.holiday)}` : ''}</td>
-                      <td className="center">{sm?.perfect ? <span className="works-perfect">✓</span> : ''}</td>
-                      <td className="num works-nowrap">
-                        {sm ? (
-                          <>
-                            <span className={sm.leave.month_paid ? 'works-leave-month' : 'works-muted'}>{sm.leave.month_paid}</span>/{sm.leave.period ? sm.leave.period.remain : '—'}
-                          </>
-                        ) : ''}
-                      </td>
+                      <td className="center"><PerfectMark sm={sm} monthOver={monthOver} /></td>
+                      <td className="num">{sm ? <span className={sm.leave.month_paid ? 'works-leave-month' : 'works-muted'}>{sm.leave.month_paid}</span> : ''}</td>
+                      <td className="num">{sm ? (sm.leave.period ? sm.leave.period.remain : '—') : ''}</td>
                       <td className="num">{sm?.leave.month_special ? <span className="works-leave-month">{sm.leave.month_special}</span> : ''}</td>
                       <td className="num">{r.fare ? r.fare.toLocaleString('ja-JP') : ''}</td>
                       <td onClick={(e) => e.stopPropagation()}>
@@ -230,10 +250,12 @@ export default function Monthly() {
               <tfoot>
                 <tr>
                   <th className="works-key">合計（{rows.length}名）</th>
-                  <th className="num works-nowrap">{total.actualDays}/{total.planDays}</th>
-                  <th className="num works-nowrap">{hours2(total.actual)}/{hours2(total.plan)}</th>
+                  <th className="num works-col-actual">{total.actualDays}</th>
+                  <th className="num">{total.planDays}</th>
+                  <th className="num works-col-actual">{hours2(total.actual)}</th>
+                  <th className="num">{hours2(total.plan)}</th>
                   <th className="num works-nowrap">{hours2(total.overtime)}｜{hours2(total.holiday)}</th>
-                  <th colSpan={3} />
+                  <th colSpan={4} />
                   <th className="num">{total.fare ? total.fare.toLocaleString('ja-JP') : ''}</th>
                   <th />
                 </tr>
