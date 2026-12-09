@@ -1,13 +1,17 @@
-# eWorks の静的ファイル（画面）に付けるヘッダ（2026-12-09）。
-#   Worker をデータベース（シドニー）の近くで動かす設定（wrangler.works.jsonc の placement）にしたため、
-#   画面のファイルは Worker を通さず、利用者に近い Cloudflare から直接配る。
+# 静的ファイル（画面）に付けるヘッダ（2026-12-09）。
+#   Worker をデータベース（Supabase。シドニー）の近くで動かす設定（wrangler.works.jsonc の placement）にしたため、
+#   画面のファイルは Worker を通さず、利用者に近い Cloudflare から直接配る（run_worker_first は /api/* だけ）。
 #   そのため worker/lib/http.js の withSecurityHeaders と同じヘッダをここで付ける（変えるときは両方そろえる）。
+#   index.html（どの画面のパスでも返る）と sw.js は、キャッシュされると更新が届かないため毎回確かめさせる
+#   （それまで worker/works.js の route() で付けていた Cache-Control と同じ）。
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
-
-# サービスワーカーは更新が届くようキャッシュさせない（画面の HTML は既定で毎回確認される: max-age=0, must-revalidate）
-/sw.js
   Cache-Control: no-store, no-cache, must-revalidate
+
+# ファイル名にハッシュが付いた JS・CSS などは中身が変われば名前も変わるので、長くキャッシュしてよい
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
