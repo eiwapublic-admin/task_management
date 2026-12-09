@@ -7,8 +7,8 @@
 //   works_admin=true の利用者 … 全員の勤務・マスタ・利用者（招待）を扱える
 //   それ以外（現場スタッフ・一般の利用者）… 自分（works_staff.user_id が自分）の勤務だけ
 import bcrypt from 'bcryptjs'
-import { json, verifyRequestAuth } from '../http.js'
-import { signJwt } from '../jwt.js'
+import { json } from '../http.js'
+import { signJwt, verifyJwt } from '../jwt.js'
 import { getAdminClient } from '../supabase-admin.js'
 
 const LOGIN_MAX_ATTEMPTS = 8
@@ -17,22 +17,32 @@ const LOGIN_LOCKOUT_SECONDS = 15 * 60
 // リクエストの利用者を返す。{ auth, user, staff } / 未認証なら null
 //   user  … users の行（id, username, display_name, role, works_admin）
 //   staff … 自分に紐づく works_staff（無ければ null）
+//   2026-12-09 表示を速くするため、データベースへの問い合わせを 3 回（順番待ち）から同時の 2 回にした。
+//   確かめる内容は verifyRequestAuth（http.js）と同じ: 署名・有効期限、users.token_version の一致（失効）、
+//   ロールは毎回データベースの値を使う
 export async function getWorksContext(req) {
-  const auth = await verifyRequestAuth(req, { allowFieldStaff: true })
-  if (!auth) return null
-  const supabase = getAdminClient()
-  const { data: user, error } = await supabase
-    .from('users')
-    .select('id, username, display_name, role, works_admin')
-    .eq('id', auth.sub)
-    .maybeSingle()
-  if (error || !user) return null
-  const { data: staff } = await supabase
-    .from('works_staff')
-    .select('id, code, name, status, punch_method')
-    .eq('user_id', user.id)
-    .maybeSingle()
-  return { auth, user, staff: staff || null, isAdmin: !!user.works_admin }
+  const { SESSION_SECRET } = process.env
+  if (!SESSION_SECRET) return null
+  const match = (req.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i)
+  if (!match) return null
+  const payload = await verifyJwt(match[1], SESSION_SECRET)
+  if (!payload || !payload.sub) return null
+  try {
+    const supabase = getAdminClient()
+    // スタッフ情報は利用者の確認と同時に読む（確認に失敗したら捨てる）
+    const [{ data: user, error }, { data: staff }] = await Promise.all([
+      supabase.from('users').select('id, username, display_name, role, works_admin, token_version').eq('id', payload.sub).maybeSingle(),
+      supabase.from('works_staff').select('id, code, name, status, punch_method').eq('user_id', payload.sub).maybeSingle(),
+    ])
+    if (error || !user) return null
+    if ((user.token_version ?? 0) !== (payload.tv ?? 0)) return null
+    payload.role = user.role || 'staff'
+    const { token_version: _tv, ...rest } = user
+    return { auth: payload, user: rest, staff: staff || null, isAdmin: !!user.works_admin }
+  } catch (err) {
+    console.error('works 認証: 利用者の確認に失敗', err)
+    return null // フェイルクローズ
+  }
 }
 
 // 認証必須。admin=true なら eWorks 管理者だけ。満たさなければ Response を返す
