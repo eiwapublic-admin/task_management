@@ -10,8 +10,13 @@
     "directory": "dist-works",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": true
+    // API だけ Worker を通す（2026-12-09）。画面のファイルは利用者に近い Cloudflare から直接配り、
+    // セキュリティのヘッダは works/public/_headers で付ける
+    "run_worker_first": ["/api/*"]
   },
+  // Worker をデータベース（Supabase。シドニー ap-southeast-2）の近くで動かす（2026-12-09 表示を速く）。
+  // 1 つの API で何回も問い合わせるため、往復の待ち（1 回 100ms 以上）をほぼなくせる。料金はかからない（Workers の料金はリクエスト数・CPU 時間で、置き場所では変わらない）
+  "placement": { "region": "aws:ap-southeast-2" },
   // ログイン試行回数の記録はタスク管理と同じ KV を共用する
   "kv_namespaces": [
     { "binding": "LOGIN_ATTEMPTS", "id": "34182593196e4bc08791fc1091a59f87" }

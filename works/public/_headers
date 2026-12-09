@@ -1,0 +1,13 @@
+# eWorks の静的ファイル（画面）に付けるヘッダ（2026-12-09）。
+#   Worker をデータベース（シドニー）の近くで動かす設定（wrangler.works.jsonc の placement）にしたため、
+#   画面のファイルは Worker を通さず、利用者に近い Cloudflare から直接配る。
+#   そのため worker/lib/http.js の withSecurityHeaders と同じヘッダをここで付ける（変えるときは両方そろえる）。
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+
+# サービスワーカーは更新が届くようキャッシュさせない（画面の HTML は既定で毎回確認される: max-age=0, must-revalidate）
+/sw.js
+  Cache-Control: no-store, no-cache, must-revalidate
