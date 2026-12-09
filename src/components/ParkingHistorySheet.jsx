@@ -25,7 +25,7 @@ export default function ParkingHistorySheet({ meta, items, pageIndex, pageCount 
       <div className="pvh-sheet-subhead">
         <div className="pvh-sheet-meta">
           <p className="pvh-sheet-tenant">
-            テナント【 <strong>{meta.tenant}</strong> 】
+            テナント【 <strong>{meta.tenant}</strong> 様 】
           </p>
           <p>
             期間 {formatReportDate(meta.from)} 〜 {formatReportDate(meta.to)}（新しい順）
@@ -36,7 +36,7 @@ export default function ParkingHistorySheet({ meta, items, pageIndex, pageCount 
         </div>
         <div className="pvh-sheet-terms">
           <p>作成日 {formatReportDate(meta.createdOn)}</p>
-          <p>同じナンバーで当テナントと記録された車の分を含む</p>
+          <p>同じナンバーで当テナントと判断された車の分を含む</p>
         </div>
       </div>
 
