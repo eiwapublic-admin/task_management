@@ -321,7 +321,7 @@ function MonthGrid({ data, month, alerts = {}, days: fares = {}, leaves = {}, on
               </span>
             )}
             {(byDate[d] || []).map((s) => (
-              <span key={s.id} className={`works-cal-shift ${s.source === 'manual' ? 'is-manual' : ''}`}>
+              <span key={s.id} className={`works-cal-shift ${s.source === 'manual' ? 'is-manual' : ''} ${s.actual_start ? '' : 'is-no-actual'}`}>
                 {s.plan_start.replace(/^0/, '')}<span className="works-cal-end">–{s.plan_end.replace(/^0/, '')}</span>
                 {s.telework ? <span className="works-cal-site works-tw-text">テレワーク</span> : s.site && <span className="works-cal-site">{s.site.name}</span>}
                 {recentlyChanged(s, today) && <span className="works-cal-changed">変更あり</span>}
