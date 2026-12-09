@@ -465,6 +465,8 @@
 .works-cal-shift.is-manual { border-left: 3px solid var(--works-accent); }
 /* 実績（出勤の記録）がない予定は背景色なし（2026-12-09 依頼元の要望） */
 .works-cal-shift.is-no-actual { background: none; }
+/* 休日勤務の実績（予定勤務日以外の日の勤務、または休日時間あり）は薄いピンク（2026-12-09 依頼元の要望） */
+.works-cal-shift.is-holiday-work { background: #fde4ec; }
 .works-cal-site { display: block; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
 .works-all table { font-size: var(--fs-xs); }
 .works-all th, .works-all td { padding: 4px; text-align: center; white-space: nowrap; }
