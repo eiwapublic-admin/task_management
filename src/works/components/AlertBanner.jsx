@@ -12,9 +12,8 @@ export default function AlertBanner() {
     return () => window.removeEventListener('works-alerts-changed', load)
   }, [])
   if (!c) return null
-  if (!c.open && !c.requests) {
-    return <p className="ui-note" style={{ marginTop: 0 }}>要確認はありません（先月から今日まで）。</p>
-  }
+  // 要確認・修正申請が無いときは何も出さない（2026-12-09 依頼元の要望で説明文を削除）
+  if (!c.open && !c.requests) return null
   return (
     <Link to={c.open ? '/alerts' : '/alerts?tab=requests'} className="works-alert-banner">
       <span>要確認 <strong>{c.open}</strong> 件{c.high ? `（うち未出勤 ${c.high} 件）` : ''}</span>

@@ -136,26 +136,28 @@ export default function Monthly() {
           <button type="button" className="btn-plain" onClick={() => setMonth(todayJst().slice(0, 7))}>今月</button>
           <span className="works-sep" />
           <button type="button" className="btn-primary works-btn-accent" disabled={!!busy} onClick={() => generate(null)}>
-            {busy === 'all' ? '作成中…' : '予定を一括作成'}
+            {busy === 'all' ? '作成中…' : '予定一括作成'}
           </button>
           <button
             type="button"
-            className="btn-plain"
+            className="btn-plain works-print-btn"
             disabled={!!busy || sheetPdf.busy || !data}
             onClick={() => sheetPdf.open(month, 'proxy')}
-            title="入力方法が「管理者が代理入力」のスタッフ全員の出勤簿（入力用の用紙）を 1 つの PDF にします"
+            title={`入力方法が「管理者が代理入力」のスタッフ全員${data ? `（${proxyCount}名）` : ''}の出勤簿（入力用の用紙）を 1 つの PDF にします`}
           >
-            出勤簿を一括印刷（代理入力{data ? ` ${proxyCount}名` : ''}）
+            <TabIcon name="printer" size={18} />
+            出勤簿一括印刷
           </button>
           <button type="button" className="btn-plain" disabled={!!busy || !data} onClick={fillProxy} title="入力方法が「管理者が代理入力」のスタッフの、今日までの未入力の日に予定通りの時刻を入れます">
-            {busy === 'fill' ? '入力中…' : '全ての勤務実績を予定通りにセット（代理入力）'}
+            {busy === 'fill' ? '入力中…' : '代理入力の勤務実績を全て予定通りに'}
           </button>
         </div>
       </div>
       <AlertBanner />
-      {data && (
+      {/* 予定が全員作成済みのときの説明文は出さない（2026-12-09 依頼元の要望） */}
+      {data && missing > 0 && (
         <p className="ui-note" style={{ marginTop: 0 }}>
-          {missing > 0 ? <span className="works-none">予定が未作成の在籍スタッフが {missing} 名います。</span> : '在籍スタッフ全員の予定が作成済みです。'}
+          <span className="works-none">予定が未作成の在籍スタッフが {missing} 名います。</span>
           {data.last_auto_month ? `（最後に自動作成: ${monthLabel(data.last_auto_month)}分）` : ''}
         </p>
       )}
