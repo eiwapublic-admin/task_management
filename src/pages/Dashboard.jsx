@@ -4,6 +4,7 @@ import KanbanBoard from '../components/KanbanBoard'
 import AppHeader from '../components/AppHeader'
 import { fetchTasks, fetchSettings, updateTaskStatus, setTaskSpam } from '../lib/tasks'
 import { createTask, updateTask } from '../lib/api'
+import { loadPersisted, savePersisted } from '../lib/persistCache'
 import { createReport, addEntry, todayJST, nowHHMM } from '../lib/reports'
 import { BILLING_URL } from '../lib/pricing'
 import './Dashboard.css'
@@ -51,10 +52,21 @@ function parseAssignees(raw) {
 }
 
 // 画面を開き直したときに前回のタスク・設定をすぐ出すための控え（2026-12-09。表示の高速化）。
-// アプリを開いている間だけメモリに持ち、表示したあと裏で取り直して差し替える
+// メモリに持ち、端末にも控える（lib/persistCache.js。アプリを開き直した直後もすぐ出す）。
+// 表示したあと裏で取り直して差し替える
 const boardCache = { tasks: null, settings: null }
 
+function restoreBoardCache() {
+  if (boardCache.tasks !== null) return
+  const saved = loadPersisted('board')
+  if (saved && Array.isArray(saved.tasks)) {
+    boardCache.tasks = saved.tasks
+    boardCache.settings = saved.settings || null
+  }
+}
+
 export default function Dashboard() {
+  restoreBoardCache()
   const cachedSettings = boardCache.settings || {}
   const [tasks, setTasks] = useState(() => boardCache.tasks || [])
   const [assignees, setAssignees] = useState(() => parseAssignees(cachedSettings.assignees))
@@ -95,7 +107,9 @@ export default function Dashboard() {
 
   // 画面の操作（ステータス変更など）で変わったタスクも控えに反映する
   useEffect(() => {
-    if (!loading) boardCache.tasks = tasks
+    if (loading) return
+    boardCache.tasks = tasks
+    savePersisted('board', { tasks, settings: boardCache.settings })
   }, [tasks, loading])
 
   // 自動更新: 一定間隔での再取得 + タブ復帰時の再取得（C2）。

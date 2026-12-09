@@ -1,3 +1,4 @@
+import { clearPersisted } from './persistCache'
 const TOKEN_KEY = 'task_management_token'
 const USER_KEY = 'task_management_user'
 
@@ -23,6 +24,8 @@ export async function login(username, password) {
 export function logout() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
+  // 画面の前回の内容の控え（lib/persistCache.js）も消す
+  clearPersisted()
 }
 
 export function getToken() {
