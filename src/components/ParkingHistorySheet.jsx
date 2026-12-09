@@ -6,7 +6,7 @@ import './ParkingHistorySheet.css'
 // A4縦の表にして出す。作りは残留塩素等検査実施記録表（ChlorineSheet）と同じで、
 // 画面には出さず、PDF化のときだけ画面外で描画して html2canvas で撮る。
 
-// 1ページに載せる行数。A4縦から見出し・表ヘッダ・ページ番号を引いた高さで決めている
+// 1ページに載せる行数（年の見出し行も1行と数える）。A4縦から見出し・表ヘッダ・ページ番号を引いた高さで決めている
 export const PARKING_HISTORY_ROWS = 36
 
 function plateText(v) {
@@ -17,7 +17,7 @@ function carText(v) {
   return [v.maker, v.model].filter(Boolean).join(' ')
 }
 
-export default function ParkingHistorySheet({ meta, rows, startIndex, pageIndex, pageCount }) {
+export default function ParkingHistorySheet({ meta, items, pageIndex, pageCount }) {
   return (
     <div className="pvh-sheet">
       <h1 className="pvh-sheet-heading">違反車両 履歴表</h1>
@@ -28,7 +28,7 @@ export default function ParkingHistorySheet({ meta, rows, startIndex, pageIndex,
             テナント【 <strong>{meta.tenant}</strong> 】
           </p>
           <p>
-            期間 {formatReportDate(meta.from)} 〜 {formatReportDate(meta.to)}
+            期間 {formatReportDate(meta.from)} 〜 {formatReportDate(meta.to)}（新しい順）
           </p>
           <p>
             {meta.total}件（車両{meta.vehicles}台）
@@ -62,19 +62,27 @@ export default function ParkingHistorySheet({ meta, rows, startIndex, pageIndex,
           </tr>
         </thead>
         <tbody>
-          {rows.map((v, i) => (
-            <tr key={v.id}>
-              <td className="pvh-td-no">{startIndex + i + 1}</td>
-              <td className="pvh-td-date">
-                {formatReportDate(jstDateOnly(v.checked_at))} {jstTimeOnly(v.checked_at)}
-              </td>
-              <td>{plateText(v)}</td>
-              <td>{carText(v)}</td>
-              <td className="pvh-td-type">{(v.violations || []).map((t) => VIOLATION_LABELS[t] || t).join('・')}</td>
-              <td>{v.owner_company || ''}</td>
-              <td className="pvh-td-note">{v.note || ''}</td>
-            </tr>
-          ))}
+          {items.map((it) =>
+            it.type === 'year' ? (
+              <tr key={`y${it.year}`} className="pvh-year-row">
+                <td colSpan={7}>
+                  {it.year}年{it.cont ? '（続き）' : `　${it.count}件`}
+                </td>
+              </tr>
+            ) : (
+              <tr key={it.v.id}>
+                <td className="pvh-td-no">{it.no}</td>
+                <td className="pvh-td-date">
+                  {formatReportDate(jstDateOnly(it.v.checked_at))} {jstTimeOnly(it.v.checked_at)}
+                </td>
+                <td>{plateText(it.v)}</td>
+                <td>{carText(it.v)}</td>
+                <td className="pvh-td-type">{(it.v.violations || []).map((t) => VIOLATION_LABELS[t] || t).join('・')}</td>
+                <td>{it.v.owner_company || ''}</td>
+                <td className="pvh-td-note">{it.v.note || ''}</td>
+              </tr>
+            )
+          )}
         </tbody>
       </table>
 

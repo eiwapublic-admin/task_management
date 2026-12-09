@@ -15,6 +15,35 @@ import { createPrintablePdf } from '../lib/printablePdf'
 //
 // download(tenant, rows): rows はそのテナントの記録（呼び出し側でランキングと同じ紐付け＝
 // 同じナンバーの車で一度でもそのテナントと記録された分を選んで渡す）。
+// 記録を新しい順に並べ、年ごとの見出し行を挟んでページに分ける（2026-12-09 依頼: 日付の降順・年ごとのグループ）。
+// ページが年の途中から始まるときは、その年の見出しを「（続き）」として先頭に入れ直す。
+// 戻り値: ページの配列。各ページは { type: 'year', year, count, cont } | { type: 'row', v, no } の配列
+function paginateParkingHistory(rows) {
+  const sorted = [...rows].sort((a, b) => new Date(b.checked_at) - new Date(a.checked_at))
+  const yearOf = (v) => jstDateOnly(v.checked_at).slice(0, 4)
+  const countByYear = new Map()
+  for (const v of sorted) countByYear.set(yearOf(v), (countByYear.get(yearOf(v)) || 0) + 1)
+  const pages = []
+  let page = []
+  let curYear = null
+  sorted.forEach((v, i) => {
+    const y = yearOf(v)
+    const newYear = y !== curYear
+    // 見出しだけがページ末に残らないよう、見出し＋1行が入らなければ改ページする
+    const need = newYear ? 2 : 1
+    if (page.length + need > PARKING_HISTORY_ROWS) {
+      pages.push(page)
+      page = []
+      if (!newYear) page.push({ type: 'year', year: y, count: countByYear.get(y), cont: true })
+    }
+    if (newYear) page.push({ type: 'year', year: y, count: countByYear.get(y), cont: false })
+    page.push({ type: 'row', v, no: i + 1 })
+    curYear = y
+  })
+  if (page.length) pages.push(page)
+  return pages
+}
+
 export default function useParkingHistoryPdfExport() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -31,7 +60,7 @@ export default function useParkingHistoryPdfExport() {
         setError(`${tenant}の違反記録がありません。`)
         return
       }
-      // 帳票は古い順（起きた順）に並べる
+      // 帳票は新しい順・年ごとのグループ（2026-12-09 依頼で古い順から変更）
       const sorted = [...rows].sort((a, b) => new Date(a.checked_at) - new Date(b.checked_at))
       const vehicles = new Set(sorted.map(plateKey).filter(Boolean)).size
       setMeta({
@@ -42,10 +71,7 @@ export default function useParkingHistoryPdfExport() {
         to: jstDateOnly(sorted[sorted.length - 1].checked_at),
         createdOn: todayJST(),
       })
-      const sliced = []
-      for (let i = 0; i < sorted.length; i += PARKING_HISTORY_ROWS) {
-        sliced.push(sorted.slice(i, i + PARKING_HISTORY_ROWS))
-      }
+      const sliced = paginateParkingHistory(sorted)
 
       setPages(sliced)
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -85,25 +111,13 @@ export default function useParkingHistoryPdfExport() {
     }
   }
 
-  let startIndex = 0
   const sheetsPortal =
     pages && meta
       ? createPortal(
           <div ref={sheetsRef}>
-            {pages.map((rows, i) => {
-              const start = startIndex
-              startIndex += rows.length
-              return (
-                <ParkingHistorySheet
-                  key={i}
-                  meta={meta}
-                  rows={rows}
-                  startIndex={start}
-                  pageIndex={i}
-                  pageCount={pages.length}
-                />
-              )
-            })}
+            {pages.map((items, i) => (
+              <ParkingHistorySheet key={i} meta={meta} items={items} pageIndex={i} pageCount={pages.length} />
+            ))}
           </div>,
           document.body,
         )
