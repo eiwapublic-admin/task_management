@@ -110,6 +110,16 @@ body.pdf-capture-mode .pvh-sheet {
   background: #f0f0f0;
 }
 
+/* 年ごとの見出し行（2026-12-09）。縞模様より優先して目立たせる */
+.pvh-sheet-table tbody tr.pvh-year-row td {
+  background: #fff;
+  border-bottom: 0.3mm solid #000;
+  padding-top: 1.5mm;
+  font-size: 9.5pt;
+  font-weight: 700;
+  vertical-align: bottom;
+}
+
 .pvh-sheet-table td.pvh-td-no {
   text-align: right;
   padding-right: 2mm;

@@ -612,19 +612,6 @@ function ParkingCard({
             disabled={readOnly}
           />
         </div>
-        <div className="parking-card-violations">
-          {Object.entries(VIOLATION_LABELS).map(([key, label]) => (
-            <label key={key} className="parking-violation-chip">
-              <input
-                type="checkbox"
-                checked={v.violations.includes(key)}
-                disabled={readOnly}
-                onChange={() => onToggleType(key)}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
         {/* 所有会社・訪問先は必須項目。不明な場合は「（不明）」と入力する運用のため、
             未入力のときはプレースホルダとオレンジの枠でその旨を示す（2026-08-19）。
             自動保存のカードのため保存自体はブロックしない（入力を促す表示のみ） */}
@@ -641,6 +628,19 @@ function ParkingCard({
             {formatReportDate(jstDateOnly(autofill.checkedAt))}の記録から入力しました（書き換えできます）
           </p>
         )}
+        <div className="parking-card-violations">
+          {Object.entries(VIOLATION_LABELS).map(([key, label]) => (
+            <label key={key} className="parking-violation-chip">
+              <input
+                type="checkbox"
+                checked={v.violations.includes(key)}
+                disabled={readOnly}
+                onChange={() => onToggleType(key)}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
         <textarea
           className="parking-card-note"
           rows={2}

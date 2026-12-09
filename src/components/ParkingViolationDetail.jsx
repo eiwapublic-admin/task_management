@@ -459,20 +459,6 @@ export default function ParkingViolationDetail({ violation, readOnly, onClose, o
             </div>
           </div>
 
-          <div className="parking-card-violations">
-            {Object.entries(VIOLATION_LABELS).map(([key, label]) => (
-              <label key={key} className="parking-violation-chip">
-                <input
-                  type="checkbox"
-                  checked={violationTypes.includes(key)}
-                  disabled={readOnly}
-                  onChange={() => toggleType(key)}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-
           <div className="report-field">
             <Combobox
               value={ownerCompany}
@@ -487,6 +473,20 @@ export default function ParkingViolationDetail({ violation, readOnly, onClose, o
                 {formatReportDate(jstDateOnly(autofill.checkedAt))}の記録から入力しました（書き換えできます）
               </p>
             )}
+          </div>
+
+          <div className="parking-card-violations">
+            {Object.entries(VIOLATION_LABELS).map(([key, label]) => (
+              <label key={key} className="parking-violation-chip">
+                <input
+                  type="checkbox"
+                  checked={violationTypes.includes(key)}
+                  disabled={readOnly}
+                  onChange={() => toggleType(key)}
+                />
+                {label}
+              </label>
+            ))}
           </div>
 
           <label className="report-field chlorine-note-field">

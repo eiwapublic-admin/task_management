@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import ParkingHistorySheet, { PARKING_HISTORY_ROWS } from '../components/ParkingHistorySheet'
+import ParkingHistorySheet, { paginateParkingHistory } from '../components/ParkingHistorySheet'
 import AttachmentPreview from '../components/AttachmentPreview'
 import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
@@ -31,7 +31,7 @@ export default function useParkingHistoryPdfExport() {
         setError(`${tenant}の違反記録がありません。`)
         return
       }
-      // 帳票は古い順（起きた順）に並べる
+      // 帳票は新しい順・年ごとのグループ（2026-12-09 依頼で古い順から変更）
       const sorted = [...rows].sort((a, b) => new Date(a.checked_at) - new Date(b.checked_at))
       const vehicles = new Set(sorted.map(plateKey).filter(Boolean)).size
       setMeta({
@@ -42,10 +42,7 @@ export default function useParkingHistoryPdfExport() {
         to: jstDateOnly(sorted[sorted.length - 1].checked_at),
         createdOn: todayJST(),
       })
-      const sliced = []
-      for (let i = 0; i < sorted.length; i += PARKING_HISTORY_ROWS) {
-        sliced.push(sorted.slice(i, i + PARKING_HISTORY_ROWS))
-      }
+      const sliced = paginateParkingHistory(sorted)
 
       setPages(sliced)
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -85,25 +82,13 @@ export default function useParkingHistoryPdfExport() {
     }
   }
 
-  let startIndex = 0
   const sheetsPortal =
     pages && meta
       ? createPortal(
           <div ref={sheetsRef}>
-            {pages.map((rows, i) => {
-              const start = startIndex
-              startIndex += rows.length
-              return (
-                <ParkingHistorySheet
-                  key={i}
-                  meta={meta}
-                  rows={rows}
-                  startIndex={start}
-                  pageIndex={i}
-                  pageCount={pages.length}
-                />
-              )
-            })}
+            {pages.map((items, i) => (
+              <ParkingHistorySheet key={i} meta={meta} items={items} pageIndex={i} pageCount={pages.length} />
+            ))}
           </div>,
           document.body,
         )
