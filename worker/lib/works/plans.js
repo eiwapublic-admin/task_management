@@ -119,25 +119,39 @@ export function buildStaffMonth({ staff, schedules, patterns, holidays, companyH
 // 自動作成の予定を作り直す。出勤・退勤の記録（実績）が入っている日は、予定も実績もそのまま残す
 //   （以前は DB 関数 works_replace_auto_shifts で月の自動作成分をすべて消していたため、実績まで消えていた。2026-11-24）
 //   手で追加・変更した日（source=manual）も今までどおり残す
-async function replaceAutoShifts(supabase, staffId, from, to, rows) {
+// 自動の予定を作り直す（手で入れた日・実績がある日は残す）
+//   rowsByStaff: Map(staff_id → 行の配列)。2026-12-09 全員分をまとめて 削除 1 回・読み 1 回・追加 数回 にした
+//   （1 人ずつ 3 回ずつ送ると Workers 無料プランの 1 回あたり 50 サブリクエストを超えて途中で止まったため）
+const INSERT_CHUNK = 500
+async function replaceAutoShifts(supabase, rowsByStaff, from, to) {
+  const ids = [...rowsByStaff.keys()]
+  if (!ids.length) return new Map()
   const { error: e1 } = await supabase
     .from('works_shifts')
     .delete()
-    .eq('staff_id', staffId)
+    .in('staff_id', ids)
     .eq('source', 'auto')
     .gte('work_date', from)
     .lte('work_date', to)
     .is('actual_start', null)
     .is('actual_end', null)
   if (e1) throw e1
-  const { data: keep, error: e2 } = await supabase.from('works_shifts').select('work_date').eq('staff_id', staffId).gte('work_date', from).lte('work_date', to)
+  // 残った予定（手で入れた日・実績がある日）。1 か月全員分でも数百件なので 1000 件の上限に収まる
+  const { data: keep, error: e2 } = await supabase.from('works_shifts').select('staff_id, work_date').in('staff_id', ids).gte('work_date', from).lte('work_date', to).limit(5000)
   if (e2) throw e2
-  const taken = new Set((keep || []).map((r) => r.work_date))
-  const add = rows.filter((r) => !taken.has(r.work_date)).map(({ fee: _fee, ...r }) => ({ staff_id: staffId, ...r, source: 'auto' }))
-  if (!add.length) return 0
-  const { error: e3 } = await supabase.from('works_shifts').insert(add)
-  if (e3) throw e3
-  return add.length
+  const taken = new Set((keep || []).map((r) => `${r.staff_id}:${r.work_date}`))
+  const counts = new Map()
+  const add = []
+  for (const [staffId, rows] of rowsByStaff) {
+    const mine = rows.filter((r) => !taken.has(`${staffId}:${r.work_date}`)).map(({ fee: _fee, ...r }) => ({ staff_id: staffId, ...r, source: 'auto' }))
+    counts.set(staffId, mine.length)
+    add.push(...mine)
+  }
+  for (let i = 0; i < add.length; i += INSERT_CHUNK) {
+    const { error: e3 } = await supabase.from('works_shifts').insert(add.slice(i, i + INSERT_CHUNK))
+    if (e3) throw e3
+  }
+  return counts
 }
 
 async function loadSettings(supabase) {
@@ -152,11 +166,6 @@ function companyHolidaysFrom(closed, month, settings) {
   for (const d of closed) out[d] = '休館日'
   for (const d of settings.company_holidays || []) if (d.startsWith(month)) out[d] = '会社休日'
   return out
-}
-
-async function companyHolidaysOf(supabase, month, settings) {
-  const { from, to } = monthRange(month)
-  return companyHolidaysFrom(await closedDaysInRange(supabase, from, to), month, settings)
 }
 
 async function holidaysOf(month) {
@@ -276,32 +285,38 @@ export async function scheduledMonthlyFees(supabase, staffIds, month) {
 // 予定を作る。staffIds を省くと在籍の全員
 export async function generateMonth(supabase, month, { staffIds = null, actor = null } = {}) {
   const { from, to } = monthRange(month)
-  const settings = await loadSettings(supabase)
-  // 祝日が取れないときは作らない（祝日に予定が入ってしまうのを防ぐ）
-  const holidays = await holidaysOf(month)
+  // 読み込みは順番に待たず同時に送る（2026-12-09。Supabase はシドニーで 1 往復 100ms 以上かかるため）
   let q = supabase.from('works_staff').select('id, code, name, status, hired_on, closed_day_work').eq('status', 'active').order('code')
   if (staffIds) q = q.in('id', staffIds)
-  const { data: staffList, error: e1 } = await q
-  if (e1) throw e1
-  const ids = staffList.map((s) => s.id)
-  const { data: schedules, error: e2 } = ids.length
-    ? await supabase.from('works_staff_schedules').select('*').in('staff_id', ids).lte('valid_from', to).order('valid_from')
-    : { data: [] }
-  if (e2) throw e2
+  // 勤務体系は全員分でも 60 件ほどなので、スタッフを待たずに読む（在籍外の人の分は下で使わない）
+  let sq = supabase.from('works_staff_schedules').select('*').lte('valid_from', to).order('valid_from')
+  if (staffIds) sq = sq.in('staff_id', staffIds)
   // 適用開始日がこの月より後の勤務体系も読む（「未登録」ではなく「適用開始日より前の月」と正しく出すため）
-  const { data: later, error: e4 } = ids.length
-    ? await supabase.from('works_staff_schedules').select('staff_id, valid_from').in('staff_id', ids).gt('valid_from', to).order('valid_from')
-    : { data: [] }
+  let lq = supabase.from('works_staff_schedules').select('staff_id, valid_from').gt('valid_from', to).order('valid_from')
+  if (staffIds) lq = lq.in('staff_id', staffIds)
+  const [settings, holidays, { data: staffList, error: e1 }, { data: schedules, error: e2 }, { data: later, error: e4 }, { data: pats, error: e3 }, closed] = await Promise.all([
+    loadSettings(supabase),
+    // 祝日が取れないときは作らない（祝日に予定が入ってしまうのを防ぐ）
+    holidaysOf(month),
+    q,
+    sq,
+    lq,
+    supabase.from('works_shift_patterns').select('id, name, start_time, end_time, telework'),
+    closedDaysInRange(supabase, from, to),
+  ])
+  if (e1) throw e1
+  if (e2) throw e2
   if (e4) throw e4
-  const { data: pats, error: e3 } = await supabase.from('works_shift_patterns').select('id, name, start_time, end_time, telework')
   if (e3) throw e3
   const patterns = new Map(pats.map((p) => [p.id, p]))
-  const offDays = await companyHolidaysOf(supabase, month, settings)
+  const offDays = companyHolidaysFrom(closed, month, settings)
   const companyHolidays = new Set(Object.keys(offDays).filter((d) => offDays[d] === '会社休日'))
   const closedDays = new Set(Object.keys(offDays).filter((d) => offDays[d] === '休館日'))
 
   const created = []
   const skipped = []
+  const rowsByStaff = new Map()
+  const done = []
   for (const s of staffList) {
     const mine = schedules.filter((x) => x.staff_id === s.id)
     const { rows, reason } = buildStaffMonth({ staff: s, schedules: mine, patterns, holidays, companyHolidays, closedDays, month })
@@ -312,9 +327,13 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
       continue
     }
     // 交通費は予定の作成では入れない（2026-12-08 依頼元の要望）。実績を「予定通り」で入れるときに勤務体系から入れる（actuals.js）
-    const n = await replaceAutoShifts(supabase, s.id, from, to, rows)
+    rowsByStaff.set(s.id, rows)
+    done.push({ s, reason })
+  }
+  const counts = await replaceAutoShifts(supabase, rowsByStaff, from, to)
+  for (const { s, reason } of done) {
     if (reason) skipped.push({ code: s.code, name: s.name, reason })
-    else created.push({ code: s.code, name: s.name, days: n })
+    else created.push({ code: s.code, name: s.name, days: counts.get(s.id) || 0 })
   }
   await log(supabase, actor ? { user: actor } : null, `${month} の予定を作成: ${created.length} 名${skipped.length ? `（予定なし ${skipped.length} 名）` : ''}`)
   return { month, created, skipped }
