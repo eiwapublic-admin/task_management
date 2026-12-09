@@ -19,6 +19,7 @@ import {
   IconDocument,
 } from '../components/Icons'
 import { getCurrentUser, isLimitedRole } from '../lib/auth'
+import { loadPersisted, savePersisted } from '../lib/persistCache'
 import { assigneeColor, assigneeInitial } from '../lib/format'
 import {
   fetchReports,
@@ -82,7 +83,28 @@ const VIEW_STORAGE_KEY = 'reports_view'
 // 画面を開き直したときに前回の内容をすぐ出すための控え（2026-12-09。表示の高速化）。
 // アプリを開いている間だけメモリに持ち、表示したあと裏で取り直して差し替える。
 // reports は全期間（月に依らない）、月ごとの休館日・自主点検は month をキーに持つ
+// メモリに加えて端末にも控える（lib/persistCache.js。アプリを開き直した直後もすぐ出す。2026-12-09）
 const listCache = { reports: null, months: new Map() }
+const PERSIST_MONTHS = 6
+
+function restoreListCache() {
+  if (listCache.reports !== null) return
+  const saved = loadPersisted('reports')
+  if (!saved || !Array.isArray(saved.reports)) return
+  listCache.reports = saved.reports
+  for (const [m, v] of Object.entries(saved.months || {})) {
+    if (!listCache.months.has(m)) listCache.months.set(m, { closed: new Set(v.closed || []), inspections: v.inspections || [] })
+  }
+}
+
+function persistListCache() {
+  if (listCache.reports === null) return
+  const months = {}
+  for (const [m, v] of [...listCache.months.entries()].slice(-PERSIST_MONTHS)) {
+    months[m] = { closed: [...v.closed], inspections: v.inspections }
+  }
+  savePersisted('reports', { reports: listCache.reports, months })
+}
 const EMPTY_SET = new Set()
 const EMPTY_LIST = []
 
@@ -120,6 +142,7 @@ export default function ReportList() {
   const isOwner = isLimitedRole(user)
 
   const [month, setMonth] = useState(currentMonthJST())
+  restoreListCache()
   const [reports, setReports] = useState(() => listCache.reports || [])
   const [reportsReady, setReportsReady] = useState(() => listCache.reports !== null)
   // 月ごとの休館日（closed: Set）と自主点検の実施記録（inspections）。月を行き来しても
@@ -216,6 +239,7 @@ export default function ReportList() {
   const loadReports = useCallback(async () => {
     const list = await fetchReports()
     listCache.reports = list
+    persistListCache()
     setReports(list)
     setReportsReady(true)
   }, [])
@@ -223,7 +247,12 @@ export default function ReportList() {
   const loadMonth = useCallback(
     async (m) => {
       const [closed, inspectionList] = await Promise.all([fetchClosedDays({ month: m }), fetchInspections({ month: m })])
-      updateMonthData(m, () => ({ closed: new Set(closed), inspections: inspectionList }))
+      const value = { closed: new Set(closed), inspections: inspectionList }
+      // 端末へ控える月は新しく取った順に残す（Map の順を後ろへ回す）
+      listCache.months.delete(m)
+      listCache.months.set(m, value)
+      persistListCache()
+      updateMonthData(m, () => value)
     },
     [updateMonthData],
   )
