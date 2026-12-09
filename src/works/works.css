@@ -1575,3 +1575,33 @@
 .works-sum-row > b { text-align: right; }
 .works-sum-row small { display: block; font-weight: 400; font-size: var(--fs-xs); }
 .works-icon-wrap { line-height: 0; }
+
+/* 勤務一覧（2026-12-09）: 実績・予定、有休の当月・残を別の列にして右寄せ。実績は太字。見出しは 2 段 */
+.works-content .works-monthly td.works-col-actual,
+.works-content .works-monthly th.works-col-actual { font-weight: 700; }
+.works-monthly .works-perfect,
+.works-not-perfect { font-size: 1.15em; }
+.works-not-perfect { color: #b42318; font-weight: 700; }
+.works-content .works-monthly thead tr:first-child th { height: 30px; box-sizing: border-box; }
+.works-content .works-monthly thead tr.works-head-sub th {
+  top: 30px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.works-content .works-monthly thead th.works-group { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.4); padding-top: 2px; padding-bottom: 2px; }
+
+/* スタッフ別カレンダー（2026-12-09）: 特休・有休は右寄せの塗りつぶし（特休＝濃い緑、有休＝濃い赤、字は白） */
+.works-cal-leaves {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.works-cal-leaves .works-cal-leave {
+  display: inline-block;
+  color: #fff;
+}
+.works-cal-leaves .works-cal-leave.is-special { background: #1b5e20; }
+.works-cal-leaves .works-cal-leave.is-paid { background: #b71c1c; }

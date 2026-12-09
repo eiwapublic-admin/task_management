@@ -279,7 +279,7 @@ export default function Settings() {
             <input className="ui-input" inputMode="numeric" {...numberField('perfect_attendance_amount', 'allowance')} />
           </label>
         </div>
-        <p className="ui-note" style={{ margin: 0 }}>皆勤手当の対象のスタッフ（スタッフの「勤務体系」タブで指定）が、予定の日をすべて勤務した月に付きます。</p>
+        <p className="ui-note" style={{ margin: 0 }}>皆勤手当の対象のスタッフ（スタッフの「勤務体系」タブで指定）が、予定の日をすべて勤務した月に付きます（特休の日は勤務と同じ扱い、特休でない有休は 1 日まで）。</p>
         <SaveError s={status.allowance} />
       </div>
       <div className="ui-card" style={{ marginTop: 12 }}>

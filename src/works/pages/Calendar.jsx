@@ -306,7 +306,13 @@ function MonthGrid({ data, month, alerts = {}, days: fares = {}, leaves = {}, on
             {(data.holidays[d] || data.company_holidays[d]) && (
               <span className="works-cal-hname">{data.holidays[d] || data.company_holidays[d]}</span>
             )}
-            {leaves[d] && <span className="works-cal-leave">{leaves[d].special ? '特別休暇' : '有給休暇'}</span>}
+            {leaves[d] && (leaves[d].special || leaves[d].paid) && (
+              // 2026-12-09: 「特休」「有休」を右寄せ。特別休暇の日は有給休暇も付くので両方出る
+              <span className="works-cal-leaves">
+                {leaves[d].special && <span className="works-cal-leave is-special">特休</span>}
+                {leaves[d].paid && <span className="works-cal-leave is-paid">有休</span>}
+              </span>
+            )}
             {alerts[d]?.length > 0 && (
               <span className={`works-cal-alert ${alerts[d].some((a) => a.level === 'high') ? 'is-high' : ''}`} title={alerts[d].map((a) => a.label).join('・')}>
                 {alerts[d].length === 1 ? alerts[d][0].label : `要確認 ${alerts[d].length}`}
