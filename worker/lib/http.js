@@ -73,18 +73,13 @@ export async function verifyRequestAuth(req, { allowFieldStaff = false } = {}) {
   if (!payload || !payload.sub) return null
 
   try {
-    const supabase = getAdminClient()
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('token_version, role')
-      .eq('id', payload.sub)
-      .maybeSingle()
+    const user = await lookupAuthUser(payload.sub)
     // ユーザーが存在しない、または token_version が不一致（＝失効済み）なら無効
-    if (error || !user) return null
+    if (!user) return null
     const currentVersion = user.token_version ?? 0
     const tokenVersion = payload.tv ?? 0
     if (currentVersion !== tokenVersion) return null
-    // ロールは常にDBの現在値を正とする（JWTに埋めた値ではなく毎回引く）。
+    // ロールは常にDBの現在値を正とする（JWTに埋めた値ではなく引き直す。下の短いキャッシュ以内で反映）。
     // 権限を下げた時に有効期限（30日）を待たずに即反映させるため。
     // role 列が無い場合や未設定は staff 扱い（後方互換）。
     payload.role = user.role || 'staff'
@@ -95,6 +90,35 @@ export async function verifyRequestAuth(req, { allowFieldStaff = false } = {}) {
   }
 
   return payload
+}
+
+// users の token_version・role の突合結果を Worker の isolate 内に短時間だけ覚える（2026-12-09。
+// 画面表示の高速化）。Supabase への往復は1回 0.2〜0.5 秒かかり、画面を開くたびに API ごとに
+// 1回ずつ引いていた。同じ isolate に続けて来る要求（画面の移動・30秒ごとの自動更新）は
+// 引き直さない。失効（token_version を進める）・権限変更の反映は最大 AUTH_CACHE_MS 遅れる。
+// 覚えるのは取得済みの値だけ（ほかの要求の取得中の Promise を待つと、Workers では要求をまたいだ
+// I/O になり、元の要求が終わると解決されないことがあるため）。失敗・該当なしは覚えない。
+const AUTH_CACHE_MS = 60 * 1000
+const AUTH_CACHE_MAX = 200
+const authCache = new Map()
+
+async function lookupAuthUser(userId) {
+  const now = Date.now()
+  const hit = authCache.get(userId)
+  if (hit && hit.expires > now) return hit.user
+  const { data: user, error } = await getAdminClient()
+    .from('users')
+    .select('token_version, role')
+    .eq('id', userId)
+    .maybeSingle()
+  if (error) throw error
+  if (!user) {
+    authCache.delete(userId)
+    return null
+  }
+  if (authCache.size >= AUTH_CACHE_MAX) authCache.clear()
+  authCache.set(userId, { user: { token_version: user.token_version, role: user.role }, expires: Date.now() + AUTH_CACHE_MS })
+  return user
 }
 
 // ロール判定（2026-08-04。日報機能の追加に伴う権限分離）

@@ -63,55 +63,38 @@ export async function handleReportList(req) {
   if (error) return error
   void auth
   try {
+    // 日報・明細・右端アイコン用の存在有無（写真／違反車両／残留塩素）を PostgREST の埋め込みで
+    // 1回の問い合わせにまとめる（2026-12-09。それまでは 日報→明細→3表 と3往復していた。
+    // Supabase への往復は1回 0.2〜0.5 秒かかるため、画面の待ちが目に見えて短くなる）。
+    // 存在有無だけ分かればよいので3表は各日報1件までに絞る
     const supabase = getAdminClient()
     const { data: reports, error: err } = await supabase
       .from('daily_reports')
-      .select(REPORT_COLUMNS)
+      .select(
+        `${REPORT_COLUMNS}, report_entries(${ENTRY_COLUMNS}), work_photos:report_photos(id), parking_violations(id), chlorine_tests(id)`,
+      )
+      .eq('work_photos.category', 'work')
       .order('report_date', { ascending: false })
+      .order('sort_order', { referencedTable: 'report_entries', ascending: true })
+      .limit(1, { referencedTable: 'work_photos' })
+      .limit(1, { referencedTable: 'parking_violations' })
+      .limit(1, { referencedTable: 'chlorine_tests' })
       .limit(LIST_LIMIT)
     if (err) {
       console.error('report-list:', err.message)
       return json({ error: '日報の取得に失敗しました' }, 500)
     }
-    const list = reports || []
-    if (list.length === 0) return json({ reports: [] })
-
-    // 一覧に作業記録の抜粋を出すため、対象日報の明細をまとめて1回で取る（N+1を避ける）
-    const { data: entries, error: entErr } = await supabase
-      .from('report_entries')
-      .select(ENTRY_COLUMNS)
-      .in('report_id', list.map((r) => r.id))
-      .order('sort_order', { ascending: true })
-    if (entErr) {
-      console.error('report-list(entries):', entErr.message)
-      return json({ error: '日報の取得に失敗しました' }, 500)
-    }
-    const byReport = new Map()
-    for (const e of entries || []) {
-      if (!byReport.has(e.report_id)) byReport.set(e.report_id, [])
-      byReport.get(e.report_id).push(e)
-    }
-
-    // 一覧の右端アイコン（写真あり／違反車両あり／残留塩素の測定あり）用。
-    // 存在有無だけ分かればよいので件数はまとめて取らない
-    const reportIds = list.map((r) => r.id)
-    const [{ data: photoRows }, { data: parkingRows }, { data: chlorineRows }] = await Promise.all([
-      supabase.from('report_photos').select('report_id').eq('category', 'work').in('report_id', reportIds),
-      supabase.from('parking_violations').select('report_id').in('report_id', reportIds),
-      supabase.from('chlorine_tests').select('report_id').in('report_id', reportIds),
-    ])
-    const photoSet = new Set((photoRows || []).map((p) => p.report_id))
-    const parkingSet = new Set((parkingRows || []).map((p) => p.report_id))
-    const chlorineSet = new Set((chlorineRows || []).map((p) => p.report_id))
 
     return json({
-      reports: list.map((r) => ({
-        ...r,
-        entries: byReport.get(r.id) || [],
-        has_photos: photoSet.has(r.id),
-        has_parking: parkingSet.has(r.id),
-        has_chlorine: chlorineSet.has(r.id),
-      })),
+      reports: (reports || []).map(
+        ({ report_entries: entries, work_photos: photos, parking_violations: parking, chlorine_tests: chlorine, ...r }) => ({
+          ...r,
+          entries: entries || [],
+          has_photos: (photos || []).length > 0,
+          has_parking: (parking || []).length > 0,
+          has_chlorine: (chlorine || []).length > 0,
+        }),
+      ),
     })
   } catch (err) {
     console.error('report-list 失敗:', err)
@@ -129,26 +112,19 @@ export async function handleReportGet(req) {
     if (!isValidDate(date)) return json({ error: 'date が不正です' }, 400)
 
     const supabase = getAdminClient()
-    const { data: report, error: err } = await supabase
+    // 明細は埋め込みで同じ問い合わせに含める（2026-12-09。往復を1回減らす）
+    const { data: row, error: err } = await supabase
       .from('daily_reports')
-      .select(REPORT_COLUMNS)
+      .select(`${REPORT_COLUMNS}, report_entries(${ENTRY_COLUMNS})`)
       .eq('report_date', date)
+      .order('sort_order', { referencedTable: 'report_entries', ascending: true })
       .maybeSingle()
     if (err) {
       console.error('report-get:', err.message)
       return json({ error: '日報の取得に失敗しました' }, 500)
     }
-    if (!report) return json({ report: null })
-
-    const { data: entries, error: entErr } = await supabase
-      .from('report_entries')
-      .select(ENTRY_COLUMNS)
-      .eq('report_id', report.id)
-      .order('sort_order', { ascending: true })
-    if (entErr) {
-      console.error('report-get(entries):', entErr.message)
-      return json({ error: '日報の取得に失敗しました' }, 500)
-    }
+    if (!row) return json({ report: null })
+    const { report_entries: entries, ...report } = row
     return json({ report: { ...report, entries: entries || [] } })
   } catch (err) {
     console.error('report-get 失敗:', err)

@@ -1,39 +1,43 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import Login from './pages/Login'
 import Portal from './pages/Portal'
 import Dashboard from './pages/Dashboard'
-import Settings from './pages/Settings'
-import Logs from './pages/Logs'
-import Archive from './pages/Archive'
-import Usage from './pages/Usage'
 import ReportList from './pages/ReportList'
-import ReportTemplates from './pages/ReportTemplates'
-import Inspections from './pages/Inspections'
-import ParkingViolations from './pages/ParkingViolations'
-import Chlorine from './pages/Chlorine'
-import Equipment from './pages/Equipment'
-import EquipmentItemHistory from './pages/EquipmentItemHistory'
-import EquipmentItems from './pages/EquipmentItems'
-import EquipmentTenants from './pages/EquipmentTenants'
-import Bilmen from './pages/Bilmen'
-import BilmenMasters from './pages/BilmenMasters'
-import TenantMail from './pages/TenantMail'
-import DocumentTemplates from './pages/DocumentTemplates'
-import Contacts from './pages/Contacts'
-import Manuals from './pages/Manuals'
-import MeterMasters from './pages/MeterMasters'
-import MeterMonth from './pages/MeterMonth'
-import MeterPhotos from './pages/MeterPhotos'
-import MeterAircon from './pages/MeterAircon'
-import MeterReport from './pages/MeterReport'
-import MeterGas from './pages/MeterGas'
-import Reminders from './pages/Reminders'
-import Waste from './pages/Waste'
-import Paper from './pages/Paper'
 import { isAuthenticated, getCurrentUser, isLimitedRole } from './lib/auth'
 import { takeSkipLaunchPortal } from './lib/launch'
 import { ReloadPrompt } from './pwa/ReloadPrompt'
+
+// よく使う画面（ログイン・ダッシュボード・タスク・日報）以外は開いたときに読み込む（2026-12-09。表示の高速化。
+// 起動時に読む JavaScript を減らす）。読み込みに失敗したら（新しい版の公開で古いファイルが消えたときなど）
+// main.jsx の vite:preloadError で1回だけ再読み込みする
+const Settings = lazy(() => import('./pages/Settings'))
+const Logs = lazy(() => import('./pages/Logs'))
+const Archive = lazy(() => import('./pages/Archive'))
+const Usage = lazy(() => import('./pages/Usage'))
+const ReportTemplates = lazy(() => import('./pages/ReportTemplates'))
+const Inspections = lazy(() => import('./pages/Inspections'))
+const ParkingViolations = lazy(() => import('./pages/ParkingViolations'))
+const Chlorine = lazy(() => import('./pages/Chlorine'))
+const Equipment = lazy(() => import('./pages/Equipment'))
+const EquipmentItemHistory = lazy(() => import('./pages/EquipmentItemHistory'))
+const EquipmentItems = lazy(() => import('./pages/EquipmentItems'))
+const EquipmentTenants = lazy(() => import('./pages/EquipmentTenants'))
+const Bilmen = lazy(() => import('./pages/Bilmen'))
+const BilmenMasters = lazy(() => import('./pages/BilmenMasters'))
+const TenantMail = lazy(() => import('./pages/TenantMail'))
+const DocumentTemplates = lazy(() => import('./pages/DocumentTemplates'))
+const Contacts = lazy(() => import('./pages/Contacts'))
+const Manuals = lazy(() => import('./pages/Manuals'))
+const MeterMasters = lazy(() => import('./pages/MeterMasters'))
+const MeterMonth = lazy(() => import('./pages/MeterMonth'))
+const MeterPhotos = lazy(() => import('./pages/MeterPhotos'))
+const MeterAircon = lazy(() => import('./pages/MeterAircon'))
+const MeterReport = lazy(() => import('./pages/MeterReport'))
+const MeterGas = lazy(() => import('./pages/MeterGas'))
+const Reminders = lazy(() => import('./pages/Reminders'))
+const Waste = lazy(() => import('./pages/Waste'))
+const Paper = lazy(() => import('./pages/Paper'))
 
 function RequireAuth({ children }) {
   return isAuthenticated() ? children : <Navigate to="/login" replace />
@@ -84,6 +88,7 @@ function App() {
       {/* 新バージョン検知バナー。開発中(vite dev)は SW を登録せず出さない */}
       {import.meta.env.PROD && <ReloadPrompt accentColor="#33604d" position="top" />}
       <BrowserRouter>
+      <Suspense fallback={<p className="dashboard-loading">読み込み中…</p>}>
       <Routes>
         <Route path="/login" element={<Login />} />
         {/* ダッシュボード 兼 ポータル（2026-08-12）。各機能への入口。
@@ -379,6 +384,7 @@ function App() {
           }
         />
       </Routes>
+      </Suspense>
       </BrowserRouter>
     </>
   )

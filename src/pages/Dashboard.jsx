@@ -50,16 +50,21 @@ function parseAssignees(raw) {
   }
 }
 
+// 画面を開き直したときに前回のタスク・設定をすぐ出すための控え（2026-12-09。表示の高速化）。
+// アプリを開いている間だけメモリに持ち、表示したあと裏で取り直して差し替える
+const boardCache = { tasks: null, settings: null }
+
 export default function Dashboard() {
-  const [tasks, setTasks] = useState([])
-  const [assignees, setAssignees] = useState(DEFAULT_ASSIGNEES)
-  const [lastFetchAt, setLastFetchAt] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const cachedSettings = boardCache.settings || {}
+  const [tasks, setTasks] = useState(() => boardCache.tasks || [])
+  const [assignees, setAssignees] = useState(() => parseAssignees(cachedSettings.assignees))
+  const [lastFetchAt, setLastFetchAt] = useState(() => cachedSettings.last_fetch_at || null)
+  const [loading, setLoading] = useState(() => boardCache.tasks === null)
   const [error, setError] = useState('')
-  const [creditAlert, setCreditAlert] = useState(null)
+  const [creditAlert, setCreditAlert] = useState(() => parseCreditAlert(cachedSettings.api_credit_alert))
   // 1日あたり上限に達してAI処理を停止した旨の通知（2026-09-04）
-  const [limitAlert, setLimitAlert] = useState(null)
-  const [sharedGmail, setSharedGmail] = useState('')
+  const [limitAlert, setLimitAlert] = useState(() => parseLimitAlert(cachedSettings.api_limit_alert))
+  const [sharedGmail, setSharedGmail] = useState(() => cachedSettings.shared_gmail || '')
   const navigate = useNavigate()
   // 楽観的更新中のステータス書き込み件数。0 より大きい間は自動更新をスキップし、
   // 未確定の変更が背景の再取得で巻き戻されるのを防ぐ。
@@ -70,6 +75,7 @@ export default function Dashboard() {
     if (!silent) setError('')
     try {
       const [taskList, settings] = await Promise.all([fetchTasks(), fetchSettings()])
+      boardCache.settings = settings
       setTasks(taskList)
       setAssignees(parseAssignees(settings.assignees))
       setLastFetchAt(settings.last_fetch_at || null)
@@ -86,6 +92,11 @@ export default function Dashboard() {
   useEffect(() => {
     load()
   }, [load])
+
+  // 画面の操作（ステータス変更など）で変わったタスクも控えに反映する
+  useEffect(() => {
+    if (!loading) boardCache.tasks = tasks
+  }, [tasks, loading])
 
   // 自動更新: 一定間隔での再取得 + タブ復帰時の再取得（C2）。
   // 未確定のステータス変更がある間や手動取得中はスキップする。
