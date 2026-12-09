@@ -1288,3 +1288,12 @@ input.ui-input[type="datetime-local"] {
   color: var(--text-muted);
 }
 .ui-note.is-danger { color: var(--color-danger); }
+
+/* メール作成アイコン（components/MailtoIcon.jsx）。宛先が空のときは押せない表示に。
+   一覧の中では小さくし、アドレスの先頭に並べる（.mail-address） */
+.icon-btn-mail:disabled { opacity: 0.45; cursor: default; }
+.icon-btn-mail.is-compact { width: 26px; height: 26px; }
+.mail-address { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.mail-address-list { display: flex; flex-direction: column; gap: 2px; }
+.mail-address-input { display: flex; align-items: center; gap: var(--space-1); }
+.mail-address-input > .ui-input { flex: 1; min-width: 0; }
