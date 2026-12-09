@@ -12,6 +12,7 @@ import {
   UNKNOWN_OWNER,
   jstDateOnly,
   jstTimeOnly,
+  formatReportDate,
 } from '../lib/reports'
 import { ParkingPhotoPreview } from './ReportParkingViolations'
 import { prepareImage, formatMB } from '../lib/imageResize'
@@ -22,6 +23,7 @@ import TimeInput from './TimeInput'
 import { IconCamera, IconFolder } from './Icons'
 import useBodyScrollLock from '../lib/useBodyScrollLock'
 import { readPhotoDate } from '../lib/photoDate'
+import { findLatestOwnerByPlate, canAutofillOwner } from '../lib/parkingTenants'
 
 function uniqueSorted(list) {
   return [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'))
@@ -62,6 +64,9 @@ export default function ParkingViolationDetail({ violation, readOnly, onClose, o
   // 地域・メーカー・車種・所有会社をリスト選択できるよう、全期間の履歴を一度だけ取得する
   // （ReportParkingViolations.jsx と同じ方式。2026-08-19）
   const [historical, setHistorical] = useState([])
+  // ナンバーから自動入力した所有会社・訪問先（2026-12-09）。{ value, prev, checkedAt } | null。
+  // 入力欄（ReportParkingViolations.jsx）と同じ考え方
+  const [autofill, setAutofill] = useState(null)
   const cameraRef = useRef(null)
   const fileRef = useRef(null)
   const createdUrls = useRef(new Set())
@@ -191,11 +196,39 @@ export default function ParkingViolationDetail({ violation, readOnly, onClose, o
     }
   }
 
+  // ナンバー（地域・番号）が変わったら、過去の最新記録から所有会社・訪問先を入れる
+  // （2026-12-09 依頼）。空欄・「（不明）」・前回自動入力した値のままのときだけ
+  function applyOwnerAutofill(region, number) {
+    if (!canAutofillOwner(ownerCompany, autofill?.value)) return
+    const hit = findLatestOwnerByPlate(historical, { region, number, excludeId: violation.id })
+    if (hit) {
+      if (hit.owner === ownerCompany.trim()) return
+      setAutofill({ value: hit.owner, prev: autofill ? autofill.prev : ownerCompany, checkedAt: hit.checkedAt })
+      setOwnerCompany(hit.owner)
+    } else if (autofill && ownerCompany.trim() === autofill.value) {
+      setOwnerCompany(autofill.prev)
+      setAutofill(null)
+    }
+  }
+
+  function changePlateRegion(text) {
+    setPlateRegion(text)
+    applyOwnerAutofill(text, plateNumber)
+  }
+
+  function changePlateNumber(text) {
+    setPlateNumber(text)
+    applyOwnerAutofill(plateRegion, text)
+  }
+
   // 写真からナンバー・車種を読み取り、空欄の項目だけに反映する（既存の入力は上書きしない）
   async function handleRecognize(photoId) {
     const result = await recognizeParkingPhoto(photoId)
-    if (!plateRegion && result.plate_region) setPlateRegion(result.plate_region)
-    if (!plateNumber && result.plate_number) setPlateNumber(sanitizePlateNumber(result.plate_number))
+    const nextRegion = !plateRegion && result.plate_region ? result.plate_region : plateRegion
+    const nextNumber = !plateNumber && result.plate_number ? sanitizePlateNumber(result.plate_number) : plateNumber
+    if (nextRegion !== plateRegion) setPlateRegion(nextRegion)
+    if (nextNumber !== plateNumber) setPlateNumber(nextNumber)
+    if (nextRegion !== plateRegion || nextNumber !== plateNumber) applyOwnerAutofill(nextRegion, nextNumber)
     if (!maker && result.maker) setMaker(result.maker)
     if (!model && result.model) setModel(result.model)
     return result
@@ -386,7 +419,7 @@ export default function ParkingViolationDetail({ violation, readOnly, onClose, o
             <div className="report-field">
               <Combobox
                 value={plateRegion}
-                onChange={setPlateRegion}
+                onChange={changePlateRegion}
                 options={options.region}
                 placeholder="地域"
                 disabled={readOnly}
@@ -398,7 +431,7 @@ export default function ParkingViolationDetail({ violation, readOnly, onClose, o
                 inputMode="numeric"
                 value={plateNumber}
                 disabled={readOnly}
-                onChange={(e) => setPlateNumber(sanitizePlateNumber(e.target.value))}
+                onChange={(e) => changePlateNumber(sanitizePlateNumber(e.target.value))}
                 placeholder="ナンバー"
                 aria-label="ナンバー"
               />
@@ -449,6 +482,11 @@ export default function ParkingViolationDetail({ violation, readOnly, onClose, o
               disabled={readOnly}
               className={ownerCompany ? '' : 'is-required-empty'}
             />
+            {autofill && ownerCompany === autofill.value && (
+              <p className="parking-owner-autofill-hint">
+                {formatReportDate(jstDateOnly(autofill.checkedAt))}の記録から入力しました（書き換えできます）
+              </p>
+            )}
           </div>
 
           <label className="report-field chlorine-note-field">

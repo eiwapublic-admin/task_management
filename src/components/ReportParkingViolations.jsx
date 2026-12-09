@@ -12,6 +12,8 @@ import {
   sanitizePlateNumber,
   VIOLATION_LABELS,
   UNKNOWN_OWNER,
+  formatReportDate,
+  jstDateOnly,
 } from '../lib/reports'
 import { prepareImage, formatMB } from '../lib/imageResize'
 import { formatDateTime } from '../lib/format'
@@ -19,6 +21,7 @@ import ConfirmDeleteButton from './ConfirmDeleteButton'
 import Combobox from './Combobox'
 import { IconDownload, IconCamera, IconFolder } from './Icons'
 import { readPhotoDate } from '../lib/photoDate'
+import { findLatestOwnerByPlate, canAutofillOwner } from '../lib/parkingTenants'
 
 // モバイル判定の分岐点。Dashboard.css の @media (max-width: 640px) と揃える
 const MOBILE_QUERY = '(max-width: 640px)'
@@ -49,10 +52,14 @@ export default function ReportParkingViolations({ reportId, readOnly, filterIds,
   const [dragOver, setDragOver] = useState(false)
   const [preview, setPreview] = useState(null) // 拡大表示中の写真 { photo, violationId }
   const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
+  // ナンバーから自動入力した所有会社・訪問先（2026-12-09）。violation.id -> { value, prev, checkedAt }。
+  // 自動入力した値のままなら、ナンバーを直したときに入れ直す／戻す。人が書き換えたら触らない
+  const [autofill, setAutofill] = useState({})
   const cameraRef = useRef(null)
   const fileRef = useRef(null)
   const createdUrls = useRef(new Set())
   const timers = useRef(new Map())
+  const pending = useRef(new Map())
 
   useEffect(() => {
     const mql = window.matchMedia(MOBILE_QUERY)
@@ -195,17 +202,55 @@ export default function ReportParkingViolations({ reportId, readOnly, filterIds,
     setViolations((prev) => prev.map((v) => (v.id === id ? { ...v, ...patch } : v)))
     const timer = timers.current.get(id)
     if (timer) clearTimeout(timer)
+    // 待っている間に別の項目も変わった場合（ナンバー＋自動入力した所有会社など）に
+    // 先の変更を落とさないよう、保存までの変更はまとめて持つ（2026-12-09）
+    const merged = { ...(pending.current.get(id) || {}), ...patch }
+    pending.current.set(id, merged)
     timers.current.set(
       id,
       setTimeout(async () => {
         timers.current.delete(id)
+        pending.current.delete(id)
         try {
-          await updateParkingViolation(id, patch)
+          await updateParkingViolation(id, merged)
         } catch (err) {
           setError(err.message)
         }
       }, AUTOSAVE_MS)
     )
+  }
+
+  // ナンバー（地域・番号）の変更に、過去の最新記録からの所有会社・訪問先の自動入力を添える
+  // （2026-12-09 依頼）。空欄・「（不明）」・前回自動入力した値のままのときだけ入れる
+  function withOwnerAutofill(v, patch) {
+    const af = autofill[v.id]
+    const current = patch.owner_company ?? v.owner_company
+    if (!canAutofillOwner(current, af?.value)) return patch
+    const hit = findLatestOwnerByPlate(historical, {
+      region: patch.plate_region ?? v.plate_region,
+      number: patch.plate_number ?? v.plate_number,
+      excludeId: v.id,
+    })
+    if (hit) {
+      if (hit.owner === (current || '').trim()) return patch
+      const prev = af ? af.prev : current || ''
+      setAutofill((m) => ({ ...m, [v.id]: { value: hit.owner, prev, checkedAt: hit.checkedAt } }))
+      return { ...patch, owner_company: hit.owner }
+    }
+    if (af && (current || '').trim() === af.value) {
+      // 一致する記録が無くなった（ナンバーを打ち直した等）→ 自動入力する前の値に戻す
+      setAutofill((m) => {
+        const next = { ...m }
+        delete next[v.id]
+        return next
+      })
+      return { ...patch, owner_company: af.prev }
+    }
+    return patch
+  }
+
+  function patchPlate(v, patch) {
+    patchViolation(v.id, withOwnerAutofill(v, patch))
   }
 
   function toggleViolationType(v, type) {
@@ -269,7 +314,7 @@ export default function ReportParkingViolations({ reportId, readOnly, filterIds,
     if (!violation.plate_number && result.plate_number) patch.plate_number = sanitizePlateNumber(result.plate_number)
     if (!violation.maker && result.maker) patch.maker = result.maker
     if (!violation.model && result.model) patch.model = result.model
-    if (Object.keys(patch).length > 0) patchViolation(violation.id, patch)
+    if (Object.keys(patch).length > 0) patchPlate(violation, patch)
     return patch
   }
 
@@ -305,6 +350,8 @@ export default function ReportParkingViolations({ reportId, readOnly, filterIds,
                 readOnly={readOnly}
                 isMobile={isMobile}
                 onPatch={(patch) => patchViolation(v.id, patch)}
+                onPatchPlate={(patch) => patchPlate(v, patch)}
+                autofill={autofill[v.id]}
                 onToggleType={(type) => toggleViolationType(v, type)}
                 onDelete={() => handleDeleteViolation(v.id)}
                 onAddPhoto={(files) => handleAddPhoto(files, v.id)}
@@ -426,6 +473,8 @@ function ParkingCard({
   readOnly,
   isMobile,
   onPatch,
+  onPatchPlate,
+  autofill,
   onToggleType,
   onDelete,
   onAddPhoto,
@@ -526,7 +575,7 @@ function ParkingCard({
         <div className="parking-card-row">
           <Combobox
             value={v.plate_region || ''}
-            onChange={(text) => onPatch({ plate_region: text })}
+            onChange={(text) => onPatchPlate({ plate_region: text })}
             options={options.region}
             placeholder="地域"
             disabled={readOnly}
@@ -538,7 +587,7 @@ function ParkingCard({
             list="parking-plate-options"
             value={v.plate_number || ''}
             disabled={readOnly}
-            onChange={(e) => onPatch({ plate_number: sanitizePlateNumber(e.target.value) })}
+            onChange={(e) => onPatchPlate({ plate_number: sanitizePlateNumber(e.target.value) })}
             aria-label="ナンバー"
           />
           <datalist id="parking-plate-options">
@@ -587,6 +636,11 @@ function ParkingCard({
           disabled={readOnly}
           className={v.owner_company ? '' : 'is-required-empty'}
         />
+        {autofill && v.owner_company === autofill.value && (
+          <p className="parking-owner-autofill-hint">
+            {formatReportDate(jstDateOnly(autofill.checkedAt))}の記録から入力しました（書き換えできます）
+          </p>
+        )}
         <textarea
           className="parking-card-note"
           rows={2}

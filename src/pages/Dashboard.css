@@ -2945,3 +2945,21 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   margin-left: 2px;
   color: var(--color-danger);
 }
+
+/* ナンバーから所有会社・訪問先を自動入力したときの注記（2026-12-09） */
+.parking-owner-autofill-hint {
+  margin: 2px 0 0;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+/* テナント別ランキングの行はタップで違反履歴PDFを開く（2026-12-09） */
+.parking-ranking-row.is-clickable {
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.parking-ranking-row.is-clickable:hover .parking-ranking-label,
+.parking-ranking-row.is-clickable:focus-visible .parking-ranking-label {
+  color: var(--color-primary);
+  text-decoration: underline;
+}

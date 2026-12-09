@@ -1,0 +1,133 @@
+/* 違反車両 履歴表（PDF用シート。2026-12-09）。A4縦1枚＝最大36行。
+   ChlorineSheet.css と同じく、画面には出さず PDF化のあいだだけ画面外に描画して
+   html2canvas で撮る。色はハードコードした hex、寸法は mm 指定（html2canvas は
+   oklch などの新しい色関数を解釈できないため）。下の余白は Safari の印刷ずれ対策
+   （lib/printablePdf.js、8mm 下げる）のため 8mm より広く取る。 */
+
+.pvh-sheet {
+  display: none;
+}
+
+body.pdf-capture-mode .pvh-sheet {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  z-index: -1;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  padding: 10mm 10mm 12mm;
+  background: #fff;
+  color: #000;
+  font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'BIZ UDPGothic', Meiryo, system-ui, sans-serif;
+}
+
+.pvh-sheet * {
+  box-sizing: border-box;
+}
+
+.pvh-sheet-heading {
+  margin: 0 0 4mm;
+  text-align: center;
+  font-size: 16pt;
+  font-weight: 700;
+  letter-spacing: 0.5mm;
+}
+
+.pvh-sheet-subhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-bottom: 3mm;
+}
+
+.pvh-sheet-meta {
+  font-size: 10pt;
+  line-height: 1.6;
+}
+
+.pvh-sheet-meta p,
+.pvh-sheet-terms p {
+  margin: 0;
+}
+
+.pvh-sheet-tenant strong {
+  font-size: 12pt;
+}
+
+.pvh-sheet-terms {
+  text-align: right;
+  font-size: 8pt;
+  line-height: 1.5;
+  color: #666;
+}
+
+.pvh-sheet-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+/* 合計190mm（A4幅210mm − 左右10mmずつの余白） */
+.pvh-col-no { width: 8mm; }
+.pvh-col-date { width: 37mm; }
+.pvh-col-plate { width: 21mm; }
+.pvh-col-car { width: 30mm; }
+.pvh-col-type { width: 31mm; }
+.pvh-col-owner { width: 35mm; }
+.pvh-col-note { width: 28mm; }
+
+.pvh-sheet-table th {
+  height: 7mm;
+  padding: 0 1mm;
+  border-bottom: 0.4mm solid #000;
+  font-size: 8.5pt;
+  font-weight: 400;
+  text-align: center;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.pvh-sheet-table th.pvh-th-left {
+  text-align: left;
+}
+
+.pvh-sheet-table td {
+  height: 6.4mm;
+  padding: 0 1mm;
+  font-size: 8pt;
+  text-align: left;
+  vertical-align: middle;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pvh-sheet-table tbody tr:nth-child(even) td {
+  background: #f0f0f0;
+}
+
+.pvh-sheet-table td.pvh-td-no {
+  text-align: right;
+  padding-right: 2mm;
+  font-variant-numeric: tabular-nums;
+}
+
+.pvh-td-date {
+  font-variant-numeric: tabular-nums;
+}
+
+.pvh-td-note,
+.pvh-td-type {
+  font-size: 7.5pt;
+}
+
+.pvh-sheet-foot {
+  padding-top: 3mm;
+  text-align: right;
+  font-size: 8pt;
+  color: #333;
+}
