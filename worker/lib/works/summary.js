@@ -14,17 +14,20 @@ import { monthRange } from './time.js'
 // 皆勤でいられる、特休でない有休の日数（2026-12-09）
 export const PERFECT_PAID_ALLOWANCE = 1
 
-export async function monthSummaries(supabase, month, { items, staffIds = null, days = {}, monthFares = {}, settings = {} }) {
-  const { to } = monthRange(month)
+// まとめに使う読み込み（スタッフ・月の手入力・有休の取得日）。予定の読み込みと同時に始められるよう分けた（2026-12-09 表示を速く）
+export function loadSummaryInputs(supabase, month, staffIds = null) {
   let sq = supabase.from('works_staff').select('id, code, name, status, hired_on, perfect_attendance').neq('status', 'retired')
   if (staffIds) sq = supabase.from('works_staff').select('id, code, name, status, hired_on, perfect_attendance').in('id', staffIds)
   let mq = supabase.from('works_months').select('staff_id, perfect_attendance').eq('month', month)
   if (staffIds) mq = mq.in('staff_id', staffIds)
-  const [{ data: staff, error: e1 }, { data: months }, leaveRows] = await Promise.all([
-    sq,
-    mq,
-    loadLeaves(supabase, staffIds?.length === 1 ? staffIds[0] : null).catch(() => []),
-  ])
+  return Promise.all([sq, mq, loadLeaves(supabase, staffIds?.length === 1 ? staffIds[0] : null).catch(() => [])]).then(
+    ([{ data: staff, error }, { data: months }, leaveRows]) => ({ staff, error, months, leaveRows })
+  )
+}
+
+export async function monthSummaries(supabase, month, { items, staffIds = null, days = {}, monthFares = {}, settings = {}, inputs = null }) {
+  const { to } = monthRange(month)
+  const { staff, error: e1, months, leaveRows } = await (inputs || loadSummaryInputs(supabase, month, staffIds))
   if (e1) {
     console.error('works 月のまとめ: スタッフの読み込みに失敗', e1.message)
     return {}

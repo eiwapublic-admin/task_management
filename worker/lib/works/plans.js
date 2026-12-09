@@ -21,7 +21,7 @@ import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { log } from './masters.js'
 import { loadMonthDays, loadMonthFares } from './days.js'
-import { monthSummaries } from './summary.js'
+import { loadSummaryInputs, monthSummaries } from './summary.js'
 import { pushToStaff } from './push.js'
 import { addMonths, dow, monthRange, overtimeHoliday, shiftMinutes, todayJst } from './time.js'
 
@@ -146,14 +146,17 @@ async function loadSettings(supabase) {
 }
 
 // 会社の休日 = 日報カレンダーの休館日（closed_days。タスク管理と共有）＋ 設定の会社休日。{ 日付: 表示名 }
-async function companyHolidaysOf(supabase, month, settings) {
-  const { from, to } = monthRange(month)
-  // 日曜・祝日の自動の休館日も含む（2026-11-25。worker/lib/closedDays.js）
-  const closed = await closedDaysInRange(supabase, from, to)
+//   日曜・祝日の自動の休館日も含む（2026-11-25。worker/lib/closedDays.js の closedDaysInRange で読んだもの）
+function companyHolidaysFrom(closed, month, settings) {
   const out = {}
   for (const d of closed) out[d] = '休館日'
   for (const d of settings.company_holidays || []) if (d.startsWith(month)) out[d] = '会社休日'
   return out
+}
+
+async function companyHolidaysOf(supabase, month, settings) {
+  const { from, to } = monthRange(month)
+  return companyHolidaysFrom(await closedDaysInRange(supabase, from, to), month, settings)
 }
 
 async function holidaysOf(month) {
@@ -165,8 +168,8 @@ async function holidaysOf(month) {
 
 // 月の予定（勤務区間）を、現場名・休憩を引いた時間つきで読む。staffIds を省くと全員。
 //   GET /api/works/shifts と出勤簿（sheets.js）の共通部分。実績（actual_*）がそろった区間は actual_minutes も付ける
+//   2026-12-09 表示を速くするため、設定・勤務体系も予定と同時に読む（順番待ちをなくす）。settings は値か Promise
 export async function loadMonthShifts(supabase, month, { staffIds = null, settings = null } = {}) {
-  settings ||= await loadSettings(supabase)
   const { from, to } = monthRange(month)
   let q = supabase
     .from('works_shifts')
@@ -176,20 +179,25 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
     .order('work_date')
     .order('plan_start')
   if (staffIds) q = q.in('staff_id', staffIds)
-  const [{ data: shifts, error: e1 }, holidays, companyHolidays, { data: sites }] = await Promise.all([
+  // 勤務体系は全員分でも 60 件ほどなので、予定を待たずに読む
+  let sq = supabase.from('works_staff_schedules').select('*').order('valid_from')
+  if (staffIds) sq = sq.in('staff_id', staffIds)
+  const [{ data: shifts, error: e1 }, holidays, closed, { data: sites }, { data: schedules }, st] = await Promise.all([
     q,
     holidaysOf(month).catch(() => ({})),
-    companyHolidaysOf(supabase, month, settings),
+    closedDaysInRange(supabase, from, to),
     supabase.from('works_sites').select('id, code, name'),
+    sq,
+    Promise.resolve(settings || loadSettings(supabase)),
   ])
   if (e1) throw e1
-  const ids = [...new Set(shifts.map((s) => s.staff_id))]
-  const { data: schedules } = ids.length
-    ? await supabase.from('works_staff_schedules').select('*').in('staff_id', ids).order('valid_from')
-    : { data: [] }
+  settings = st
+  const companyHolidays = companyHolidaysFrom(closed, month, settings)
   const siteMap = new Map((sites || []).map((s) => [s.id, s]))
+  const schBy = new Map()
+  for (const x of schedules || []) (schBy.get(x.staff_id) || schBy.set(x.staff_id, []).get(x.staff_id)).push(x)
   const items = shifts.map((s) => {
-    const mineSch = (schedules || []).filter((x) => x.staff_id === s.staff_id)
+    const mineSch = schBy.get(s.staff_id) || []
     const sch = scheduleAt(mineSch, s.work_date)
     // 例外の休憩は、勤務体系の適用開始日より前の日（FileMaker から移した過去の月など）も最初の勤務体系のものを使う（2026-12-08）
     const override = ((sch || mineSch[0])?.break_overrides || []).find((o) => o.dow === dow(s.work_date)) || null
@@ -403,30 +411,29 @@ export async function handleShifts(req) {
     } else if (staffId !== 'all' && !UUID_RE.test(staffId)) {
       return json({ error: 'スタッフが正しくありません' }, 400)
     }
-    const settings = await loadSettings(supabase)
+    // 2026-12-09 表示を速くするため、必要な読み込みをすべて同時に始める（Worker とデータベースの往復を順番に待たない）
     const staffIds = staffId === 'all' ? null : [staffId]
     const { from, to } = monthRange(month)
     let lq = supabase.from('works_leaves').select('id, staff_id, leave_date, kind').gte('leave_date', from).lte('leave_date', to)
     if (staffIds) lq = lq.in('staff_id', staffIds)
-    const [{ items, holidays, companyHolidays }, days, monthFares, { data: leaveRows }] = await Promise.all([
-      loadMonthShifts(supabase, month, { staffIds, settings }),
+    const settingsP = loadSettings(supabase)
+    const inputsP = loadSummaryInputs(supabase, month, staffIds)
+    const [{ items, holidays, companyHolidays, settings }, days, monthFares, { data: leaveRows }, staffRes] = await Promise.all([
+      loadMonthShifts(supabase, month, { staffIds, settings: settingsP }),
       loadMonthDays(supabase, month, staffIds),
       loadMonthFares(supabase, month, staffIds),
       lq,
+      ctx.isAdmin ? supabase.from('works_staff').select('id, code, name, status, punch_method').neq('status', 'retired').order('code') : { data: null },
     ])
     // 月のまとめ（通常・残業・休日、皆勤、交通費、有休。2026-12-08）{ [staff_id]: {...} }
-    const summary = await monthSummaries(supabase, month, { items, staffIds, days, monthFares, settings }).catch((err) => {
+    const summary = await monthSummaries(supabase, month, { items, staffIds, days, monthFares, settings, inputs: inputsP }).catch((err) => {
       console.error('works 月のまとめに失敗:', err)
       return {}
     })
     // 有休・特休の取得日 { [staff_id]: { [日付]: { paid: id, special: id } } }（日の詳細のボタン・カレンダーの印。2026-12-08）
     const leaves = {}
     for (const r of leaveRows || []) (((leaves[r.staff_id] ||= {})[r.leave_date] ||= {})[r.kind] = r.id)
-    let staff = null
-    if (ctx.isAdmin) {
-      const { data } = await supabase.from('works_staff').select('id, code, name, status, punch_method').neq('status', 'retired').order('code')
-      staff = data
-    }
+    const staff = staffRes.data
     return json({
       month,
       staff_id: staffId,

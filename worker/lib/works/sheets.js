@@ -17,7 +17,7 @@ import { requireWorks } from './auth.js'
 import { leaveSummary, loadLeaves, split } from './leave.js'
 import { loadMonthShifts } from './plans.js'
 import { loadMonthDays, loadMonthFares } from './days.js'
-import { monthSummaries } from './summary.js'
+import { loadSummaryInputs, monthSummaries } from './summary.js'
 import { monthRange } from './time.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -50,15 +50,17 @@ export async function handleAttendanceSheet(req) {
   }
 
   const ids = staffList.map((s) => s.id)
-  const { data: settings } = await supabase.from('works_settings').select('*').eq('id', 1).maybeSingle()
-  const [{ items, holidays, companyHolidays }, leaveRows, days, monthFares] = await Promise.all([
-    loadMonthShifts(supabase, month, { staffIds: ids, settings: settings || undefined }),
+  // 2026-12-09 表示を速くするため、設定・月のまとめの読み込みも同時に始める
+  const inputsP = loadSummaryInputs(supabase, month, ids)
+  const [{ data: settings }, { items, holidays, companyHolidays }, leaveRows, days, monthFares] = await Promise.all([
+    supabase.from('works_settings').select('*').eq('id', 1).maybeSingle(),
+    loadMonthShifts(supabase, month, { staffIds: ids }),
     loadLeaves(supabase, ids.length === 1 ? ids[0] : null),
     loadMonthDays(supabase, month, ids),
     loadMonthFares(supabase, month, ids),
   ])
   const leavesBy = split(leaveRows)
-  const summary = await monthSummaries(supabase, month, { items, staffIds: ids, days, monthFares, settings: settings || {} }).catch(() => ({}))
+  const summary = await monthSummaries(supabase, month, { items, staffIds: ids, days, monthFares, settings: settings || {}, inputs: inputsP }).catch(() => ({}))
   const sheets = staffList.map((s) => {
     const { paid = [], special = [] } = leavesBy[s.id] || {}
     return {

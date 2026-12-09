@@ -113,15 +113,25 @@ export function leaveSummary(staff, paid, special, at) {
   }
 }
 
+// 1 回の読み込みは 1000 件まで（PostgREST の上限）なので分けて読む。
+//   全員分は 2026-12 時点で約 1,350 件（2 回分）。1 回ずつ順に待つと遅いので、最初の 3 回分（3,000 件）を同時に読み、
+//   足りなければ続きを読む（2026-12-09 表示を速く）
+const LEAVE_PAGE = 1000
+const LEAVE_PARALLEL_PAGES = 3
 export async function loadLeaves(supabase, staffId = null) {
-  const all = []
-  for (let from = 0; ; from += 1000) {
-    let q = supabase.from('works_leaves').select('id, staff_id, leave_date, kind, source, note').order('leave_date').range(from, from + 999)
+  const page = async (n) => {
+    let q = supabase.from('works_leaves').select('id, staff_id, leave_date, kind, source, note').order('leave_date').order('id').range(n * LEAVE_PAGE, n * LEAVE_PAGE + LEAVE_PAGE - 1)
     if (staffId) q = q.eq('staff_id', staffId)
     const { data, error } = await q
     if (error) throw error
-    all.push(...data)
-    if (data.length < 1000) break
+    return data || []
+  }
+  const all = []
+  for (let n = 0; ; n += LEAVE_PARALLEL_PAGES) {
+    const pages = await Promise.all(Array.from({ length: staffId ? 1 : LEAVE_PARALLEL_PAGES }, (_, i) => page(n + i)))
+    for (const p of pages) all.push(...p)
+    if (pages[pages.length - 1].length < LEAVE_PAGE) break
+    if (staffId) n -= LEAVE_PARALLEL_PAGES - 1
   }
   return all
 }
