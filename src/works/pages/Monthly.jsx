@@ -174,7 +174,7 @@ export default function Monthly() {
                   <th className="center works-group" colSpan={2}>勤務日数</th>
                   <th className="center works-group" colSpan={2}>勤務時間</th>
                   <th className="num" rowSpan={2}>勤務時間の内<br /><span className="works-sub-head">残業｜休日</span></th>
-                  <th className="center" rowSpan={2}>皆勤<HelpTip text="✓：皆勤（予定の日数 ≦ 実績の日数）、×：皆勤ではない、－：皆勤手当の対象外のスタッフ。有休・特休の日は実績の日数に入れません。月の途中は、月が終わるまで × を出しません。金額は設定の「手当」。" /></th>
+                  <th className="center" rowSpan={2}>皆勤<HelpTip text="✓：皆勤、×：皆勤ではない、－：皆勤手当の対象外のスタッフ。予定の日がすべて出勤か有休・特休で、特休でない有休が 1 日までなら皆勤です（特休は何日でも可）。月の途中は、月が終わるまで × を出しません。金額は設定の「手当」。" /></th>
                   <th className="center works-group" colSpan={2}>有休</th>
                   <th className="num" rowSpan={2}>特休<br /><span className="works-sub-head">当月</span></th>
                   <th className="num" rowSpan={2}>交通費<HelpTip text="この月の交通費（円）＝月額（定期代など）＋日ごとの交通費の合計です。" /></th>
@@ -219,7 +219,7 @@ export default function Monthly() {
                       </KeyCell>
                       {sm?.plan_days ? (
                         <>
-                          <td className="num works-col-actual" title={sm.leave_days ? `有休・特休の ${sm.leave_days} 日は実績の日数に入れていません（皆勤の判定のため）` : undefined}>
+                          <td className="num works-col-actual" title={sm.leave_days ? `有休・特休の ${sm.leave_days} 日は実績の日数に入れていません` : undefined}>
                             <span className={monthOver && sm.actual_days < sm.plan_days ? 'works-diff' : ''}>{sm.actual_days}</span>
                           </td>
                           <td className="num">{sm.plan_days}</td>

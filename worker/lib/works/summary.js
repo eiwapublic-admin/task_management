@@ -2,13 +2,17 @@
 //   スタッフごとに、予定・実績の日数、通常・残業・休日の時間、皆勤手当、交通費（月額＋日別）、有給・特別休暇を返す。
 //   GET /api/works/shifts（summary）と出勤簿（sheets.js）で使う。
 //
-//   皆勤: 皆勤手当の対象のスタッフ（works_staff.perfect_attendance）で、予定の日数 ≦ 実績の日数ならオン。
-//         実績の日数 = 出勤・退勤がそろった勤務のある日の数。有休にした日は実績が入らないので、予定 ＞ 実績になりオフに戻る。
-//         有給休暇・特別休暇の日は、実績（予定どおりの時刻）があっても実績の日数に入れない（2026-12-08 依頼元の決定）。
+//   皆勤: 皆勤手当の対象のスタッフ（works_staff.perfect_attendance）で、予定の日がすべて出勤（出勤・退勤がそろった日）か
+//         有休・特休の日で、特休でない有休の日が 1 日までならオン（2026-12-09 依頼元の決定。FileMaker の過去の付け方:
+//         特休は影響なし・有休 1 日まで皆勤あり・2 日以上でなし）。
+//         実績の日数（actual_days）には有給休暇・特別休暇の日を入れない（2026-12-08）。
 //         時間は予定どおり働いたものとして数える（実績が無ければ予定の時間を通常時間に足す）
 //         works_months.perfect_attendance に値があればそれを使う（FileMaker から移した月など）
 import { leaveSummary, loadLeaves, split } from './leave.js'
 import { monthRange } from './time.js'
+
+// 皆勤でいられる、特休でない有休の日数（2026-12-09）
+export const PERFECT_PAID_ALLOWANCE = 1
 
 export async function monthSummaries(supabase, month, { items, staffIds = null, days = {}, monthFares = {}, settings = {} }) {
   const { to } = monthRange(month)
@@ -40,13 +44,18 @@ export async function monthSummaries(supabase, month, { items, staffIds = null, 
     const sum = (arr, f) => arr.reduce((a, s) => a + (f(s) || 0), 0)
     const fareDays = Object.values(days[st.id] || {}).reduce((a, d) => a + (d.transport_fee || 0), 0)
     const fareMonth = monthFares[st.id]?.transport_fee || 0
-    const auto = planDays.size > 0 && actualDays.size >= planDays.size
+    // 皆勤の自動判定（2026-12-09 依頼元の決定。FileMaker の過去の付け方にそろえる）:
+    //   予定の日がすべて「出勤・退勤がそろった日」か「有休・特休の日」で、特休でない有休の日が 1 日まで
+    const leaveOnPlan = [...leaveDates].filter((d) => planDays.has(d))
+    const paidOnly = leaveOnPlan.filter((d) => !special.includes(d)).length
+    const auto = planDays.size > 0 && actualDays.size + leaveOnPlan.length >= planDays.size && paidOnly <= PERFECT_PAID_ALLOWANCE
     const perfect = st.perfect_attendance ? (override.has(st.id) ? override.get(st.id) : auto) : null
     const lv = leaveSummary(st, paid, special, to)
     out[st.id] = {
       plan_days: planDays.size,
       actual_days: actualDays.size, // 有休・特休の日は入れない
-      leave_days: [...leaveDates].filter((d) => planDays.has(d)).length, // 予定のある日のうち有休・特休の日
+      leave_days: leaveOnPlan.length, // 予定のある日のうち有休・特休の日
+      paid_only_days: paidOnly, // そのうち特休でない有休の日（皆勤は 1 日まで）
       plan_minutes: sum(mine, (s) => s.minutes),
       actual_minutes: sum(worked, (s) => s.actual_minutes) + sum(leaveOnly, (s) => s.minutes),
       // 通常・残業・休日は実績のある勤務で数える（残業・休日を手で入れた勤務は実績がなくても数える）
