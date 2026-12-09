@@ -438,6 +438,9 @@ export default function ParkingViolations() {
                 onSelect={handleTenantSelect}
                 selectHint="タップで違反履歴表（PDF）"
               />
+              {tenantRanking.length > 0 && (
+                <p className="parking-ranking-note">※テナント名をクリックすることで違反車両履歴を出力することができます。</p>
+              )}
             </div>
             <div className="ui-card parking-chart-card">
               <div className="ui-card-title">

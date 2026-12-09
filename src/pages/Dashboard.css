@@ -2963,3 +2963,10 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   color: var(--color-primary);
   text-decoration: underline;
 }
+
+/* テナント別ランキング下の注記（2026-12-09） */
+.parking-ranking-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
