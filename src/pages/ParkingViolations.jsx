@@ -15,13 +15,9 @@ import {
   formatReportDate,
   jstDateOnly,
 } from '../lib/reports'
+import { plateKey, resolveTenantsByPlate } from '../lib/parkingTenants'
+import useParkingHistoryPdfExport from '../hooks/useParkingHistoryPdfExport'
 import './Dashboard.css'
-
-// 同一ナンバー（地域+番号）の名寄せキー。どちらも未入力なら集計対象外にする
-function plateKey(v) {
-  if (!v.plate_region && !v.plate_number) return null
-  return `${v.plate_region || ''}|${v.plate_number || ''}`
-}
 
 // checked_at（タイムスタンプ）からJSTの日付だけを取り出す処理は、ダッシュボードでも
 // 使うため src/lib/reports.js の jstDateOnly() へ共通化した（2026-08-12）。
@@ -30,45 +26,8 @@ function plateKey(v) {
 // ===== ダッシュボード（月別推移・テナント別/車別ランキング）＆ 年月グルーピング用
 // ヘルパー（2026-08-25新規）=====
 
-// 「所有会社・訪問先」欄が実質未記入とみなせる値。ここに当たらなければ
-// テナントが判明しているものとして扱う（一度でも紐づいた車の名寄せに使う）
-function isUnclearTenant(name) {
-  if (!name) return true
-  const t = name.trim()
-  if (!t) return true
-  if (t.includes('不明')) return true
-  if (t.includes('外部')) return true
-  if (/^\d+\s*[FfＦ階]$/.test(t)) return true // 「5F」「2階」等、階数だけの記載はテナント名ではない
-  return false
-}
-
-// 車（地域+ナンバー）ごとに、一度でも判明したテナント名があればそれを紐付けとして
-// 保持する（同じ車で「不明」の回とテナント判明済みの回が混在するケースがあるため。
-// 複数のテナント名が記録されている車は、より多く記録されている方＝同点なら直近の
-// ものを採用する）
-function resolveTenantsByPlate(violations) {
-  const byPlate = new Map()
-  for (const v of violations) {
-    const key = plateKey(v)
-    if (!key || isUnclearTenant(v.owner_company)) continue
-    const tenant = v.owner_company.trim()
-    if (!byPlate.has(key)) byPlate.set(key, new Map())
-    const stats = byPlate.get(key)
-    const cur = stats.get(tenant) || { count: 0, lastAt: 0 }
-    cur.count += 1
-    cur.lastAt = Math.max(cur.lastAt, new Date(v.checked_at).getTime())
-    stats.set(tenant, cur)
-  }
-  const resolved = new Map()
-  for (const [key, stats] of byPlate) {
-    let best = null
-    for (const [tenant, s] of stats) {
-      if (!best || s.count > best.s.count || (s.count === best.s.count && s.lastAt > best.s.lastAt)) best = { tenant, s }
-    }
-    if (best) resolved.set(key, best.tenant)
-  }
-  return resolved
-}
+// 車とテナントの紐付け（plateKey・resolveTenantsByPlate）は入力欄の自動入力でも使うため
+// src/lib/parkingTenants.js へ移した（2026-12-09）
 
 function monthKeyOf(iso) {
   return jstDateOnly(iso).slice(0, 7) // 'YYYY-MM'
@@ -160,6 +119,8 @@ export default function ParkingViolations() {
   // 年月グループの開閉状態。ユーザーが手で切り替えた分だけ既定値からの例外として持つ
   // （処理ログ・残留塩素等検査の年月グループと同じやり方）
   const [collapseOverrides, setCollapseOverrides] = useState({})
+  // テナント別ランキングの行タップで開く違反履歴表PDF（2026-12-09）
+  const historyPdf = useParkingHistoryPdfExport()
 
   const load = useCallback(() => {
     setLoading(true)
@@ -308,6 +269,18 @@ export default function ParkingViolations() {
     [violations, resolvedTenants, vehicleRankMode, cutoffMonthKey]
   )
 
+  // テナント別ランキングの行タップ → そのテナントの過去の違反履歴表をPDFで出す（2026-12-09）。
+  // ランキングと同じ紐付け（同じナンバーの車で一度でもそのテナントと記録された分）で、
+  // 集計期間の切替に関係なく全期間を載せる
+  function handleTenantSelect(item) {
+    const tenant = item.key
+    const rows = violations.filter((v) => {
+      const key = plateKey(v)
+      return key && resolvedTenants.get(key) === tenant
+    })
+    historyPdf.download(tenant, rows)
+  }
+
   // 年月ごとのグルーピング（2026-08-25）。ランキング順（累計回数順）は日付を跨いだ
   // 全期間での順位付けのため、年月グルーピングとは相性が悪く対象外とする
   // （日付順のときだけ年月でグルーピングする）
@@ -403,6 +376,11 @@ export default function ParkingViolations() {
             {error}
           </p>
         )}
+        {historyPdf.error && (
+          <p className="dashboard-error dashboard-banner" role="alert">
+            {historyPdf.error}
+          </p>
+        )}
 
         {/* ダッシュボード（月別推移・テナント別/車別ランキング。2026-08-25新規）。
             記録が無いうちは出しても意味がないため、1件以上あるときだけ表示する */}
@@ -454,7 +432,12 @@ export default function ParkingViolations() {
                   </button>
                 </div>
               </div>
-              <RankingBarList items={tenantRanking} emptyText="テナントが判明している記録がありません。" />
+              <RankingBarList
+                items={tenantRanking}
+                emptyText="テナントが判明している記録がありません。"
+                onSelect={handleTenantSelect}
+                selectHint="タップで違反履歴表（PDF）"
+              />
             </div>
             <div className="ui-card parking-chart-card">
               <div className="ui-card-title">
@@ -608,6 +591,10 @@ export default function ParkingViolations() {
           </div>
         </div>
       )}
+
+      {historyPdf.sheetsPortal}
+      {historyPdf.previewModal}
+      {historyPdf.busyOverlay}
 
       {/* 明細クリックで開く詳細（車両写真・項目の閲覧/編集。2026-08-11） */}
       {selected && (
