@@ -46,7 +46,7 @@ export default function Calendar() {
   const [leaveVersion, setLeaveVersion] = useState(0)
   const [fareOpen, setFareOpen] = useState(false)
   const sheetPdf = useAttendanceSheetPdf()
-  const [printMonths, setPrintMonths] = useState(3)
+  const [printMonths, setPrintMonths] = useState(1)
 
   const load = useCallback(() => {
     const q = new URLSearchParams({ month })
@@ -158,41 +158,43 @@ export default function Calendar() {
                   <option key={s.id} value={s.id}>{s.code} {s.name}{s.status === 'leave' ? '（休職）' : ''}{s.id === me?.staff?.id ? '（自分）' : ''}</option>
                 ))}
               </select>
-              {current && (
-                <>
-                  <button type="button" className="btn-primary works-btn-accent works-print-btn" disabled={busy || sheetPdf.busy} onClick={() => sheetPdf.open(month, current.id)} title="出勤簿を印刷" aria-label="出勤簿を印刷">
-                    <TabIcon name="printer" size={20} />
-                  </button>
-                  {/* そのスタッフの過去 N か月分（この月まで）の出勤簿をまとめて印刷（2026-12-08） */}
-                  <span className="works-multi-print">
-                    <select className="ui-select" value={printMonths} onChange={(e) => setPrintMonths(Number(e.target.value))} aria-label="まとめて印刷する月数">
-                      {[2, 3, 4, 6, 12].map((n) => <option key={n} value={n}>過去{n}か月</option>)}
-                    </select>
-                    <button
-                      type="button"
-                      className="btn-plain"
-                      disabled={busy || sheetPdf.busy}
-                      onClick={() => sheetPdf.openMany(Array.from({ length: printMonths }, (_, i) => addMonths(month, i - printMonths + 1)), [current.id])}
-                      title={`${monthLabel(addMonths(month, 1 - printMonths))}〜${monthLabel(month)}の出勤簿を 1 つの PDF にします`}
-                    >
-                      まとめて印刷
-                    </button>
-                  </span>
-                  <button type="button" className="works-link-blue" disabled={busy} onClick={() => generate(true)}>{busy ? '作成中…' : '予定再作成'}</button>
-                </>
-              )}
+              {current && <span className="works-muted works-nowrap">入力方法: {METHOD_LABEL[current.punch_method || 'qr']}</span>}
             </>
           )}
           {!((isAdmin && current) || selfInput) && summary}
         </div>
         {((isAdmin && current) || selfInput) && (
           <div className="works-row-actions">
-            {isAdmin && current && <span className="works-muted">入力方法: {METHOD_LABEL[current.punch_method || 'qr']}</span>}
-            <button type="button" className="btn-plain" disabled={busy} onClick={fillMonth}>この月の実績を予定通りに入力</button>
-            {isAdmin && current && data && (
-              <button type="button" className="btn-plain" onClick={() => setFareOpen(true)}>交通費の入力</button>
+            {isAdmin && current && (
+              <button type="button" className="btn-plain" disabled={busy} onClick={() => generate(true)}>{busy ? '作成中…' : '予定再作成'}</button>
             )}
-            {summary}
+            <button type="button" className="btn-plain" disabled={busy} onClick={fillMonth}>実績を予定通りに</button>
+            {isAdmin && current && data && (
+              <button type="button" className="btn-plain" onClick={() => setFareOpen(true)}>交通費入力</button>
+            )}
+            {/* 右寄せ: 予定〜交通費のサマリーと、印刷（期間を選んでプリンタのボタン。2026-12-09 依頼元の要望） */}
+            <span className="works-row-right">
+              {summary}
+              {isAdmin && current && (
+                <span className="works-multi-print">
+                  <select className="ui-select" value={printMonths} onChange={(e) => setPrintMonths(Number(e.target.value))} aria-label="印刷する期間">
+                    {[1, 2, 3, 4, 6, 12].map((n) => <option key={n} value={n}>{n === 1 ? '当月' : `過去${n}か月`}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn-primary works-btn-accent works-print-btn"
+                    disabled={busy || sheetPdf.busy}
+                    onClick={() => (printMonths === 1
+                      ? sheetPdf.open(month, current.id)
+                      : sheetPdf.openMany(Array.from({ length: printMonths }, (_, i) => addMonths(month, i - printMonths + 1)), [current.id]))}
+                    title={printMonths === 1 ? `${monthLabel(month)}の出勤簿を印刷` : `${monthLabel(addMonths(month, 1 - printMonths))}〜${monthLabel(month)}の出勤簿を 1 つの PDF にします`}
+                    aria-label="出勤簿を印刷"
+                  >
+                    <TabIcon name="printer" size={20} />
+                  </button>
+                </span>
+              )}
+            </span>
           </div>
         )}
       </div>

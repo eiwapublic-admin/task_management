@@ -1503,6 +1503,7 @@
 }
 .works-multi-print { display: inline-flex; gap: 4px; align-items: center; }
 .works-multi-print .ui-select { width: auto; }
+.works-row-right { margin-left: auto; display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 
 /* 勤務体系の曜日別の設定（2026-12-08）: 1 行 = 曜日・祝日・休館日。DOM は列ごとに並べ、タブキーが縦に進むようにする */
 .works-sched-grid {
