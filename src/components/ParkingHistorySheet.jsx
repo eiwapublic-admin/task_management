@@ -9,35 +9,6 @@ import './ParkingHistorySheet.css'
 // 1ページに載せる行数（年の見出し行も1行と数える）。A4縦から見出し・表ヘッダ・ページ番号を引いた高さで決めている
 export const PARKING_HISTORY_ROWS = 36
 
-// 記録を新しい順に並べ、年ごとの見出し行を挟んでページに分ける（2026-12-09 依頼: 日付の降順・年ごとのグループ）。
-// ページが年の途中から始まるときは、その年の見出しを「（続き）」として先頭に入れ直す。
-// 戻り値: ページの配列。各ページは { type: 'year', year, count, cont } | { type: 'row', v, no } の配列
-export function paginateParkingHistory(rows) {
-  const sorted = [...rows].sort((a, b) => new Date(b.checked_at) - new Date(a.checked_at))
-  const yearOf = (v) => jstDateOnly(v.checked_at).slice(0, 4)
-  const countByYear = new Map()
-  for (const v of sorted) countByYear.set(yearOf(v), (countByYear.get(yearOf(v)) || 0) + 1)
-  const pages = []
-  let page = []
-  let curYear = null
-  sorted.forEach((v, i) => {
-    const y = yearOf(v)
-    const newYear = y !== curYear
-    // 見出しだけがページ末に残らないよう、見出し＋1行が入らなければ改ページする
-    const need = newYear ? 2 : 1
-    if (page.length + need > PARKING_HISTORY_ROWS) {
-      pages.push(page)
-      page = []
-      if (!newYear) page.push({ type: 'year', year: y, count: countByYear.get(y), cont: true })
-    }
-    if (newYear) page.push({ type: 'year', year: y, count: countByYear.get(y), cont: false })
-    page.push({ type: 'row', v, no: i + 1 })
-    curYear = y
-  })
-  if (page.length) pages.push(page)
-  return pages
-}
-
 function plateText(v) {
   return `${v.plate_region || ''} ${v.plate_number || ''}`.trim()
 }
