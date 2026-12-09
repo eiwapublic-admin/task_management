@@ -79,6 +79,13 @@ function renderCalendarWorkers(r) {
 // （ログイン情報等ではないため localStorage ほど長く残す必要はない）。
 const VIEW_STORAGE_KEY = 'reports_view'
 
+// 画面を開き直したときに前回の内容をすぐ出すための控え（2026-12-09。表示の高速化）。
+// アプリを開いている間だけメモリに持ち、表示したあと裏で取り直して差し替える。
+// reports は全期間（月に依らない）、月ごとの休館日・自主点検は month をキーに持つ
+const listCache = { reports: null, months: new Map() }
+const EMPTY_SET = new Set()
+const EMPTY_LIST = []
+
 // 正規表現の特殊文字をエスケープする（検索語をそのままRegExpに渡すため）
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -113,13 +120,21 @@ export default function ReportList() {
   const isOwner = isLimitedRole(user)
 
   const [month, setMonth] = useState(currentMonthJST())
-  const [reports, setReports] = useState([])
-  const [closedDays, setClosedDays] = useState(new Set())
-  // 自主点検の実施記録（表示中の月分）。日付だけでなく既存レコードそのものを保持し、
+  const [reports, setReports] = useState(() => listCache.reports || [])
+  const [reportsReady, setReportsReady] = useState(() => listCache.reports !== null)
+  // 月ごとの休館日（closed: Set）と自主点検の実施記録（inspections）。月を行き来しても
+  // 取得済みの月はすぐ出せるよう、月をキーに持つ（2026-12-09）。
+  // 自主点検の実施記録は日付だけでなく既存レコードそのものを保持し、
   // チェックマークアイコンから開く入力ウインドウの「既存記録の編集」に使う（2026-08-18）
-  const [inspections, setInspections] = useState([])
+  const [monthData, setMonthData] = useState(() => new Map(listCache.months))
+  const currentMonthData = monthData.get(month)
+  const closedDays = currentMonthData?.closed ?? EMPTY_SET
+  const inspections = currentMonthData?.inspections ?? EMPTY_LIST
   const [holidays, setHolidays] = useState({})
-  const [loading, setLoading] = useState(true)
+  // 表示中の月の分がまだ一度も取れていない間だけ「読み込み中…」にする。
+  // 取得済みなら前回の内容を出したまま裏で取り直す（2026-12-09。それまでは日報を閉じる・
+  // 月を変えるたびに一覧が消えて全期間を取り直していた）
+  const loading = !reportsReady || !currentMonthData
   const [error, setError] = useState('')
   // 未入力の行タップで新規作成中（多重タップ防止）
   const [creating, setCreating] = useState(false)
@@ -173,24 +188,55 @@ export default function ReportList() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
+  // 指定月の休館日・自主点検を差し替える（updater は今の値 { closed, inspections } を受けて変更分を返す）
+  const updateMonthData = useCallback((m, updater) => {
+    setMonthData((prev) => {
+      const cur = prev.get(m) || { closed: EMPTY_SET, inspections: EMPTY_LIST }
+      const value = { ...cur, ...updater(cur) }
+      const next = new Map(prev)
+      next.set(m, value)
+      listCache.months.set(m, value)
+      return next
+    })
+  }, [])
+
+  // 表示中の月の休館日・自主点検を変える（従来の setState と同じく値か updater 関数を受ける）
+  function setClosedDays(updater) {
+    updateMonthData(month, (cur) => ({
+      closed: typeof updater === 'function' ? updater(cur.closed) : updater,
+    }))
+  }
+  function setInspections(updater) {
+    updateMonthData(month, (cur) => ({
+      inspections: typeof updater === 'function' ? updater(cur.inspections) : updater,
+    }))
+  }
+
+  // 日報の一覧（全期間。月に依らない）。月を変えても取り直さない（2026-12-09）
+  const loadReports = useCallback(async () => {
+    const list = await fetchReports()
+    listCache.reports = list
+    setReports(list)
+    setReportsReady(true)
+  }, [])
+
+  const loadMonth = useCallback(
+    async (m) => {
+      const [closed, inspectionList] = await Promise.all([fetchClosedDays({ month: m }), fetchInspections({ month: m })])
+      updateMonthData(m, () => ({ closed: new Set(closed), inspections: inspectionList }))
+    },
+    [updateMonthData],
+  )
+
+  // 日報の詳細を閉じたときなどの読み直し。一覧は出したまま裏で取り直す
   const load = useCallback(async () => {
-    setLoading(true)
     setError('')
     try {
-      const [list, closed, inspectionList] = await Promise.all([
-        fetchReports(),
-        fetchClosedDays({ month }),
-        fetchInspections({ month }),
-      ])
-      setReports(list)
-      setClosedDays(new Set(closed))
-      setInspections(inspectionList)
+      await Promise.all([loadReports(), loadMonth(month)])
     } catch (err) {
       setError(err.message)
-    } finally {
-      setLoading(false)
     }
-  }, [month])
+  }, [loadReports, loadMonth, month])
 
   // 表示中の月の自主点検レコードを日付で引けるようにする（チェックマークの状態判定・
   // 入力ウインドウへ渡す既存レコードの両方で使う）
@@ -201,8 +247,13 @@ export default function ReportList() {
   }, [inspections, building])
 
   useEffect(() => {
-    load()
-  }, [load])
+    loadReports().catch((err) => setError(err.message))
+  }, [loadReports])
+
+  useEffect(() => {
+    setError('')
+    loadMonth(month).catch((err) => setError(err.message))
+  }, [loadMonth, month])
 
   // 「本日」ボタン（2026-08-26追加）。表示中の月が今日を含まない場合は今月へ切り替えてから
   // スクロールする必要があるため、切替後の再読み込み（loadingがfalseに戻るタイミング）を
@@ -246,9 +297,10 @@ export default function ReportList() {
     // goToToday はレンダーのたびに作り直される素の関数（handleCreateAndOpen 等、
     // 他の素の関数を呼ぶだけの通常のイベントハンドラと同じ扱いでよく、useCallback化は
     // 過剰）。実行自体は scrollToTodayRef のガードで守られており、月切替後の
-    // 初回発火だけを狙っているため、依存配列には loading だけで十分
+    // 初回発火だけを狙っているため、依存配列には loading と month だけで十分
+    // （month: 取得済みの月へ切り替えたときは loading が変わらないため。2026-12-09）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading])
+  }, [loading, month])
 
   // 土曜=青、日曜・祝日=赤の色分けに使う。取れなくても一覧自体は表示できるようにする
   useEffect(() => {
