@@ -3,6 +3,7 @@ import useBodyScrollLock from '../lib/useBodyScrollLock'
 import { TENANT_PROFILE_FIELDS, askChangeReason, saveMeterTenant } from '../lib/meter'
 import { jstToday } from '../lib/tenants'
 import MeterHistoryList from './MeterHistoryList'
+import { IconMail } from './Icons'
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -14,6 +15,14 @@ function Switch({ checked, onChange, label }) {
       <span className="switch-label">{label}</span>
     </label>
   )
+}
+
+// 案内メールの宛先（「,」「、」・空白区切り）から新規メール作成用の mailto: を作る。宛先が無ければ null。
+// 複数あれば全員を TO に並べる（mailto: は「,」区切りで複数宛先を受け付ける）
+function buildTenantMailto(value) {
+  const list = String(value || '').split(/[,、，;；\s]+/).map((v) => v.trim()).filter(Boolean)
+  if (!list.length) return null
+  return `mailto:${list.map((a) => encodeURIComponent(a).replace(/%40/g, '@')).join(',')}`
 }
 
 const EMPTY_CONTACT = { name: '', kana: '', phone: '', mobile: '' }
@@ -52,6 +61,8 @@ export default function MeterTenantForm({ tenant: original, onClose, onSaved, on
   const [saving, setSaving] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [error, setError] = useState('')
+
+  const mailto = buildTenantMailto(form.notice_emails)
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
@@ -163,17 +174,31 @@ export default function MeterTenantForm({ tenant: original, onClose, onSaved, on
               label="初月無料にしない"
             />
           </div>
-          <label className="ui-field">
-            <span>案内メールの宛先</span>
-            <input
-              type="text"
-              className="ui-input"
-              inputMode="email"
-              value={form.notice_emails}
-              onChange={set('notice_emails')}
-              placeholder="複数のときは「,」で区切る"
-            />
-          </label>
+          {/* 宛先欄の右にメール作成アイコン（2026-12-09 依頼）。保存前でも今入っている宛先で新規メールを開く。
+              宛先が空のときは押せない */}
+          <div className="ui-field">
+            <label htmlFor="tenant-notice-emails">案内メールの宛先</label>
+            <div className="tenant-mail-row">
+              <input
+                id="tenant-notice-emails"
+                type="text"
+                className="ui-input"
+                inputMode="email"
+                value={form.notice_emails}
+                onChange={set('notice_emails')}
+                placeholder="複数のときは「,」で区切る"
+              />
+              {mailto ? (
+                <a className="icon-btn-mail" href={mailto} aria-label="このテナントへのメールを作成" title="このテナントへのメールを作成">
+                  <IconMail size={18} />
+                </a>
+              ) : (
+                <button type="button" className="icon-btn-mail" disabled aria-label="メールを作成（宛先が未入力）" title="宛先が未入力です">
+                  <IconMail size={18} />
+                </button>
+              )}
+            </div>
+          </div>
           <p className="ui-note">ビルメンの案内メールを送るアドレスです。未退去の間だけ送ります。</p>
 
           {/* 基本情報・緊急連絡先はそれぞれ枠で囲み、背景色を変えて範囲を分かりやすくする（2026-10-29 依頼）。
