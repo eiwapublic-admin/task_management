@@ -239,15 +239,22 @@ function Schedules({ staff, patterns, sites, onDone }) {
   if (edit) {
     return (
       <>
+        {/* 上段は下の曜日別の表と同じ列幅の grid。主な現場＝「勤務場所（例外）」列、月額の交通費＝「交通費」列に揃える（2026-12-10） */}
         <div className="works-sched-top">
-          <label className="ui-field works-sched-from"><span>適用開始日</span><input className="ui-input" type="date" value={edit.valid_from} onChange={(e) => setEdit({ ...edit, valid_from: e.target.value })} /></label>
-          <label className="works-sched-perfect"><input type="checkbox" checked={perfect} onChange={(e) => setPerfect(e.target.checked)} /> 皆勤手当の対象</label>
+          <div className="works-sched-top-left">
+            <label className="ui-field works-sched-from"><span>適用開始日</span><input className="ui-input" type="date" value={edit.valid_from} onChange={(e) => setEdit({ ...edit, valid_from: e.target.value })} /></label>
+            <label className="works-sched-perfect"><input type="checkbox" checked={perfect} onChange={(e) => setPerfect(e.target.checked)} /> 皆勤手当の対象</label>
+          </div>
           <label className="ui-field works-sched-main">
             <span>主な現場</span>
             <select className="ui-select" value={edit.main_site_id || ''} onChange={(e) => setEdit({ ...edit, main_site_id: e.target.value })}>
               <option value="">（なし）</option>
               {sites.filter((s) => s.active || s.id === edit.main_site_id).map((s) => <option key={s.id} value={s.id}>{s.code} {s.name}</option>)}
             </select>
+          </label>
+          <label className="ui-field works-sched-month">
+            <span>月額交通費</span>
+            <input className="ui-input works-sched-fee" inputMode="numeric" value={edit.monthly_transport_fee ?? ''} onChange={(e) => setEdit({ ...edit, monthly_transport_fee: e.target.value })} aria-label="月額の交通費（円）" />
           </label>
         </div>
         <div className="ui-label">曜日別の設定</div>
@@ -257,7 +264,6 @@ function Schedules({ staff, patterns, sites, onDone }) {
           {SLOTS.map((sl) => (
             <div key={`l${sl.i}`} className={`works-sched-label ${sl.i >= 7 ? 'is-special' : ''}`} role="rowheader">{sl.label}</div>
           ))}
-          <div className="works-sched-label is-month" role="rowheader">月額</div>
 
           <div className="works-sched-head" role="columnheader">出勤パターン</div>
           {SLOTS.map((sl) => (
@@ -269,7 +275,6 @@ function Schedules({ staff, patterns, sites, onDone }) {
               </select>
             </div>
           ))}
-          <div className="works-sched-cell works-sched-note">定期代など</div>
 
           <div className="works-sched-head" role="columnheader">勤務場所（例外）</div>
           {SLOTS.map((sl) => {
@@ -288,7 +293,6 @@ function Schedules({ staff, patterns, sites, onDone }) {
               </div>
             )
           })}
-          <div className="works-sched-cell" />
 
           <div className="works-sched-head is-red" role="columnheader">休日勤務</div>
           {SLOTS.map((sl) => (
@@ -302,7 +306,6 @@ function Schedules({ staff, patterns, sites, onDone }) {
               />
             </div>
           ))}
-          <div className="works-sched-cell" />
 
           <div className="works-sched-head" role="columnheader">交通費（円）</div>
           {SLOTS.map((sl) => {
@@ -319,9 +322,6 @@ function Schedules({ staff, patterns, sites, onDone }) {
               </div>
             )
           })}
-          <div className="works-sched-cell">
-            <input className="ui-input works-sched-fee" inputMode="numeric" value={edit.monthly_transport_fee ?? ''} onChange={(e) => setEdit({ ...edit, monthly_transport_fee: e.target.value })} aria-label="月額の交通費（円）" />
-          </div>
         </div>
         <p className="ui-note works-holiday-note" style={{ margin: 0 }}>＊休日勤務：休日勤務扱いとする曜日にチェックを入れてください。</p>
         <p className="ui-note" style={{ margin: 0 }}>＊交通費は曜日別、または月額で入力してください。</p>
@@ -366,7 +366,7 @@ function Schedules({ staff, patterns, sites, onDone }) {
           <div className="ui-card-title">
             {s.valid_from} から{idx === 0 ? '（最新）' : ''}
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-              <button type="button" className="btn-plain" onClick={() => setEdit({ ...s, main_site_id: s.main_site_id || '' })}>変更</button>
+              <button type="button" className="btn-primary works-btn-accent works-sched-edit" onClick={() => setEdit({ ...s, main_site_id: s.main_site_id || '' })}>変更</button>
               <button type="button" className="btn-plain" onClick={() => remove(s.id)}>削除</button>
             </span>
           </div>
