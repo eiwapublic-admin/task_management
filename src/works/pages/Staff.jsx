@@ -7,6 +7,7 @@ import { useList } from '../components/useList.js'
 import { api, hhmm, STATUS_LABEL, WEEKDAYS } from '../lib/api.js'
 import { toHalfWidth } from '../../lib/halfWidthInput.js'
 import AddButton from '../components/AddButton.jsx'
+import TimeInput from '../../components/TimeInput.jsx'
 import { useFillHeight } from '../components/useFillHeight.js'
 
 const METHOD_LABEL = { qr: 'QR（現場の QR をかざす）', self: '本人が入力', proxy: '管理者が代理入力' }
@@ -199,6 +200,15 @@ const withSlotPattern = (sch, i, v) =>
   i < 7
     ? { ...sch, weekday_pattern_ids: sch.weekday_pattern_ids.map((x, j) => (j === i ? v || null : x)) }
     : { ...sch, special_patterns: { ...(sch.special_patterns || {}), [SPECIAL_KEY[i]]: v || null } }
+// 曜日別の例外の休憩（break_overrides: [{ dow, start, end }]。dow は 0=日〜6=土）。表の 1 行に 1 つ（2026-12-10）
+const breakOf = (sch, dow) => (sch.break_overrides || []).find((o) => o.dow === dow) || null
+const withBreak = (sch, dow, key, v) => {
+  const cur = breakOf(sch, dow) || { dow, start: '', end: '' }
+  const next = { ...cur, [key]: v }
+  const rest = (sch.break_overrides || []).filter((o) => o.dow !== dow)
+  const list = next.start || next.end ? [...rest, next] : rest
+  return { ...sch, break_overrides: list.sort((a, b) => a.dow - b.dow) }
+}
 
 function Schedules({ staff, patterns, sites, onDone }) {
   const [perfect, setPerfect] = useState(!!staff.perfect_attendance)
@@ -206,6 +216,11 @@ function Schedules({ staff, patterns, sites, onDone }) {
   const [items, setItems] = useState(null)
   const [edit, setEdit] = useState(null)
   const [error, setError] = useState('')
+  // 例外の休憩が空欄のときに薄い字で見せる標準の休憩時間（設定の休憩時間帯の 1 つめ）
+  const [stdBreak, setStdBreak] = useState(null)
+  useEffect(() => {
+    api('/api/works/settings').then(({ settings }) => setStdBreak(settings?.break_windows?.[0] || null)).catch(() => {})
+  }, [])
   const reload = () => api(path).then((d) => setItems(d.items)).catch((e) => setError(e.message))
   useEffect(() => {
     api(path).then((d) => setItems(d.items)).catch((e) => setError(e.message))
@@ -215,6 +230,14 @@ function Schedules({ staff, patterns, sites, onDone }) {
 
   const save = async () => {
     setError('')
+    if ((edit.break_overrides || []).some((o) => !o.start || !o.end)) {
+      setError('例外の休憩は開始と終了の両方を入力してください（標準どおりなら両方とも空欄）')
+      return
+    }
+    if ((edit.break_overrides || []).some((o) => o.start >= o.end)) {
+      setError('例外の休憩は終了を開始より後にしてください')
+      return
+    }
     try {
       await api('/api/works/schedules', { method: 'POST', body: { ...edit, staff_id: staff.id } })
       // 「休館日も勤務する」はスタッフごとの設定（勤務体系の適用開始日には左右されない）
@@ -276,6 +299,20 @@ function Schedules({ staff, patterns, sites, onDone }) {
             </div>
           ))}
 
+          <div className="works-sched-head" role="columnheader">休憩（例外）</div>
+          {SLOTS.map((sl) => {
+            // 祝日・休館日の行は、その日の曜日の例外休憩を使う（plans.js は曜日で引く）ので入力欄なし
+            if (sl.i >= 7) return <div key={`b${sl.i}`} className="works-sched-cell works-sched-break-na" title="その日の曜日の休憩を使います">—</div>
+            const o = breakOf(edit, sl.i)
+            return (
+              <div key={`b${sl.i}`} className="works-sched-cell works-sched-break">
+                <TimeInput className="ui-input" value={o?.start?.slice(0, 5) || ''} onChange={(v) => setEdit((x) => withBreak(x, sl.i, 'start', v))} placeholder={stdBreak ? hhmm(stdBreak.start) : ''} selectOnFocus aria-label={`${sl.label}の休憩の開始`} />
+                <span className="works-sched-break-sep">〜</span>
+                <TimeInput className="ui-input" value={o?.end?.slice(0, 5) || ''} onChange={(v) => setEdit((x) => withBreak(x, sl.i, 'end', v))} placeholder={stdBreak ? hhmm(stdBreak.end) : ''} selectOnFocus aria-label={`${sl.label}の休憩の終了`} />
+              </div>
+            )
+          })}
+
           <div className="works-sched-head" role="columnheader">勤務場所（例外）</div>
           {SLOTS.map((sl) => {
             const ids = edit.weekday_site_ids || []
@@ -325,21 +362,7 @@ function Schedules({ staff, patterns, sites, onDone }) {
         </div>
         <p className="ui-note works-holiday-note" style={{ margin: 0 }}>＊休日勤務：休日勤務扱いとする曜日にチェックを入れてください。</p>
         <p className="ui-note" style={{ margin: 0 }}>＊交通費は曜日別、または月額で入力してください。</p>
-        <div className="ui-label">例外の休憩（曜日ごと。通常は設定の休憩時間帯を使います）</div>
-        {edit.break_overrides.map((o, i) => (
-          <div key={i} className="works-row-actions">
-            <select className="ui-select" style={{ width: 'auto' }} value={o.dow} onChange={(e) => setEdit({ ...edit, break_overrides: edit.break_overrides.map((x, j) => (j === i ? { ...x, dow: Number(e.target.value) } : x)) })}>
-              {WEEKDAYS.map((w, d) => <option key={w} value={d}>{w}</option>)}
-            </select>
-            <input className="ui-input" style={{ width: 'auto' }} type="time" value={o.start} onChange={(e) => setEdit({ ...edit, break_overrides: edit.break_overrides.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)) })} />
-            〜
-            <input className="ui-input" style={{ width: 'auto' }} type="time" value={o.end} onChange={(e) => setEdit({ ...edit, break_overrides: edit.break_overrides.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)) })} />
-            <button type="button" className="btn-plain" onClick={() => setEdit({ ...edit, break_overrides: edit.break_overrides.filter((_, j) => j !== i) })}>削除</button>
-          </div>
-        ))}
-        <div>
-          <button type="button" className="btn-plain" onClick={() => setEdit({ ...edit, break_overrides: [...edit.break_overrides, { dow: 1, start: '12:00', end: '12:30' }] })}>＋ 例外の休憩を追加</button>
-        </div>
+        <p className="ui-note" style={{ margin: 0 }}>＊休憩（例外）：空欄の曜日は標準の休憩時間（設定の休憩時間帯）を使います。祝日・休館日はその日の曜日の休憩を使います。</p>
         {error && <div className="works-error">{error}</div>}
         <p className="ui-note" style={{ margin: 0 }}>同じ適用開始日がすでにあれば上書きします。</p>
         <ModalFoot>
