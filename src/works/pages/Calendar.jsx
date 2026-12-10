@@ -463,12 +463,12 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
         !edit && (planAble || (editable && onLeave)) ? (
           <>
             {planAble && (
-              <button type="button" className="btn-plain works-head-btn" disabled={busy} onClick={asPlanned} title="この日の出勤・退勤に予定の時刻を入れて保存します（交通費も勤務体系どおり）">
+              <button type="button" className="btn-primary works-btn-accent works-head-btn" disabled={busy} onClick={asPlanned} title="この日の出勤・退勤に予定の時刻を入れて保存します（交通費も勤務体系どおり）">
                 予定通り
               </button>
             )}
             {editable && onLeave && (
-              <button type="button" className="btn-primary works-btn-accent works-leave-btn" onClick={() => onLeave(date)}>
+              <button type="button" className="btn-primary works-leave-btn" onClick={() => onLeave(date)}>
                 <span className="works-pc-only works-icon-wrap"><TabIcon name="coffee" size={18} /></span>
                 <span>休暇申請</span>
               </button>
