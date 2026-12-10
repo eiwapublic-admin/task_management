@@ -1522,7 +1522,7 @@
 /* 勤務体系の曜日別の設定（2026-12-08）: 1 行 = 曜日・祝日・休館日。DOM は列ごとに並べ、タブキーが縦に進むようにする */
 .works-sched-grid {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1.3fr) 10.5em minmax(0, 1fr) 5em 7em;
+  grid-template-columns: 4.5em minmax(0, 1.3fr) 12.5em minmax(0, 1fr) 5em 7em;
   grid-template-rows: repeat(10, auto);
   grid-auto-flow: column;
   border: 1px solid var(--border-strong);
@@ -1551,7 +1551,7 @@
 .works-sched-cell .ui-select { width: 100%; }
 .works-sched-fee { width: 100%; text-align: right; }
 .works-sched-break { gap: 4px; }
-.works-sched-break .ui-input { width: 4.2em; min-width: 0; text-align: center; }
+.works-sched-break .ui-input { width: 5.2em; min-width: 0; padding-left: 4px; padding-right: 4px; text-align: center; }
 .works-sched-break .ui-input::placeholder { color: var(--text-muted); opacity: 0.6; }
 .works-sched-break-na { font-size: var(--fs-xs); color: var(--text-muted); }
 .works-holiday-box { width: 20px; height: 20px; accent-color: #c0392b; }
@@ -1565,6 +1565,9 @@
   .works-sched-head { font-size: var(--fs-xs); }
 }
 
+/* スタッフ詳細は勤務体系の曜日別の表（休憩の時刻を含む）が収まるよう広めに（2026-12-10） */
+.ui-modal.is-xl { max-width: 1200px; }
+
 /* スタッフ詳細のタブを 1 行・低く（2026-12-08） */
 .works-tab { padding: 6px 8px; }
 .works-tab-label { font-size: 1em; }
@@ -1572,7 +1575,7 @@
    左 3 列＝適用開始日・皆勤手当の対象、4 列目＝主な現場（勤務場所の列と左端をそろえる）、6 列目＝月額交通費 */
 .works-sched-top {
   display: grid;
-  grid-template-columns: 4.5em minmax(0, 1.3fr) 10.5em minmax(0, 1fr) 5em 7em;
+  grid-template-columns: 4.5em minmax(0, 1.3fr) 12.5em minmax(0, 1fr) 5em 7em;
   align-items: end;
   row-gap: 8px;
   border: 1px solid transparent;

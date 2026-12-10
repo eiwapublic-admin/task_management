@@ -89,7 +89,7 @@ function StaffDetail({ value, patterns, sites, onClose, onDone }) {
   const [tab, setTab] = useState('basic')
   const isNew = !value.id
   return (
-    <Modal title={isNew ? 'スタッフを登録' : `${value.code} ${value.name}`} onClose={onClose} size="lg">
+    <Modal title={isNew ? 'スタッフを登録' : `${value.code} ${value.name}`} onClose={onClose} size="xl">
       {/* タブだと気づきにくいとの依頼元の要望（2026-12-08）で、画面幅いっぱいの大きなタブにして説明を添える */}
       {!isNew && (
         <div className="works-tabs" role="tablist">
