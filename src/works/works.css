@@ -1188,6 +1188,16 @@
   gap: 6px;
   white-space: nowrap;
 }
+/* 休暇申請は濃い赤の塗りボタン（2026-12-10） */
+.btn-primary.works-leave-btn {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+.btn-primary.works-leave-btn:hover:not(:disabled) {
+  background: #991b1b;
+  border-color: #991b1b;
+}
 .works-plan-line {
   display: flex;
   align-items: center;
