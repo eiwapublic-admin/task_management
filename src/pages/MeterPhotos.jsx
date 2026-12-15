@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import FeatureHeader from '../components/FeatureHeader'
@@ -21,6 +21,33 @@ import './Dashboard.css'
 import './Meter.css'
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+// ドラッグ＆ドロップで来たファイルのうち写真として扱うもの（写真アプリからは HEIC のまま来ることがある）
+const IMAGE_EXT_RE = /\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?)$/i
+
+function isImageFile(file) {
+  return (file.type || '').startsWith('image/') || IMAGE_EXT_RE.test(file.name || '')
+}
+
+// ブラウザがこの写真をデコードできるか（Chrome・Edge は HEIC を読めない。Safari は読める）
+async function canDecode(file) {
+  try {
+    const bitmap = await createImageBitmap(file)
+    bitmap.close?.()
+    return true
+  } catch {
+    return false
+  }
+}
+
+// ドロップされたファイルを取り出す。files が空でも items から取れることがある
+function droppedFiles(dataTransfer) {
+  const files = [...(dataTransfer?.files || [])]
+  if (files.length) return files
+  return [...(dataTransfer?.items || [])]
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.getAsFile())
+    .filter(Boolean)
+}
 
 // 写真の取込（2026-10-20〜。docs/meter-plan.md 3-1・3-2）。
 // iPhone の「カメラ」で撮った検針写真をまとめて選ぶと、1枚ずつ
@@ -35,6 +62,8 @@ export default function MeterPhotos() {
   const [error, setError] = useState('')
   const [queue, setQueue] = useState([]) // 取込中・取込済みの写真 { name, status, meterNo, message }
   const [running, setRunning] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0) // 子要素への出入りで dragleave が何度も来るので、入った回数で数える
 
   const load = useCallback(async () => {
     setError('')
@@ -82,9 +111,59 @@ export default function MeterPhotos() {
     setData((d) => ({ ...d, photos: d.photos.map((p) => (p.id === photo.id ? photo : p)) }))
   }
 
-  async function handleFiles(e) {
+  function handleFiles(e) {
     const files = [...(e.target.files || [])]
     e.target.value = ''
+    importFiles(files)
+  }
+
+  // 写真アプリ（Mac の「写真」など）や Finder からのドラッグ＆ドロップ（2026-12-15〜）
+  function isFileDrag(e) {
+    return [...(e.dataTransfer?.types || [])].includes('Files')
+  }
+
+  function handleDragEnter(e) {
+    if (!isFileDrag(e)) return
+    e.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+
+  function handleDragOver(e) {
+    if (!isFileDrag(e)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = running || !data ? 'none' : 'copy'
+  }
+
+  function handleDragLeave(e) {
+    if (!isFileDrag(e)) return
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+
+  function handleDrop(e) {
+    if (!isFileDrag(e)) return
+    e.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    if (!data) return
+    if (running) {
+      setError('取込の途中です。終わってからもう一度ドロップしてください。')
+      return
+    }
+    const files = droppedFiles(e.dataTransfer)
+    if (!files.length) {
+      setError('写真を受け取れませんでした。写真アプリの「ファイル」→「書き出す」で書き出したファイルをドロップするか、「写真を選ぶ」から選んでください。')
+      return
+    }
+    setError('')
+    importFiles(files)
+  }
+
+  async function importFiles(all) {
+    const files = all.filter(isImageFile)
+    const skipped = all.length - files.length
+    if (skipped) setError(`写真ではないファイル ${skipped}件は取り込みませんでした。`)
     if (!files.length) return
     const startAt = queue.length
     setQueue((q) => [...q, ...files.map((f) => ({ name: f.name, status: 'waiting' }))])
@@ -95,6 +174,16 @@ export default function MeterPhotos() {
     for (const [i, file] of files.entries()) {
       update(i, { status: 'reading' })
       try {
+        // 読めない写真（Chrome・Edge での HEIC）は原本を送っても表示も縮小もできないので送らない
+        if (!(await canDecode(file))) {
+          update(i, {
+            status: 'error',
+            message: /\.hei[cf]$/i.test(file.name || '') || /hei[cf]/i.test(file.type || '')
+              ? 'HEIC 形式の写真はこのブラウザでは読めません。Safari で開くか、写真アプリで JPEG に書き出してから取り込んでください'
+              : 'この写真を読み込めませんでした',
+          })
+          continue
+        }
         const [barcode, taken] = await Promise.all([readMeterBarcode(file), readPhotoDate(file)])
         update(i, { status: 'sending' })
         const prepared = await prepareImage(file, 'meter')
@@ -151,7 +240,13 @@ export default function MeterPhotos() {
   return (
     <div className="ui-page">
       <AppHeader />
-      <div className="ui-container is-wide app-scroll">
+      <div
+        className={`ui-container is-wide app-scroll${dragging ? ' meter-drop-active' : ''}`}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         <FeatureHeader
           title={`${meterMonthLabel(month)}の写真`}
           leading={
@@ -180,6 +275,7 @@ export default function MeterPhotos() {
             <p className="ui-note">
               iPhone の「写真」から、この月度に撮った検針写真をまとめて選んでください。バーコードを読んでメータへ自動で割り当てます。
               同じメータの写真が2枚以上あるときは、撮影日時の新しい方を使います。
+              PC では、写真アプリや Finder から写真をこの画面へドラッグ＆ドロップしても取り込めます。
             </p>
 
             {queue.length > 0 && (
