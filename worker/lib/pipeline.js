@@ -677,7 +677,15 @@ export async function runPipeline({ force = false, actor = 'システム（自�
   // 処理を終えた最後のメールの受信時刻。予算切れで途中打ち切りになったとき、
   // 取得窓（last_fetch_at）をここまで進めて残りを次の巡回に回す（手順6）。
   let lastProcessedReceivedAt = null
+  // 処理中に失敗したメール（AIの応答が途中で切れた等）のうち、いちばん古い受信時刻（2026-12-17〜）。
+  // 取得窓をこれより先へ進めないことで、次の巡回で必ず拾い直す。以前は窓を現在時刻まで
+  // 進めていたため、拾い直せるのは取得窓の重ね（FETCH_OVERLAP_MS＝15分）に入る直近のメール
+  // だけで、それより前に届いたメールが失敗すると永久に取りこぼしていた
+  // （12/15 15:45 は 15:38 着だったため次の巡回で拾えた）。
+  let failedReceivedAt = null
+  let currentReceivedAt = null
   for (const [refIndex, ref] of messageRefs.entries()) {
+    currentReceivedAt = null
     try {
       // 既にタスク化済み・業務外と判定済みのメッセージは、**本文を取りに行く前に**
       // 打ち切る（2026-09-04）。従来は getMessage の後に判定していたため、取得窓に
@@ -701,6 +709,7 @@ export async function runPipeline({ force = false, actor = 'システム（自�
       // 取得できた時点で「このメールまでは見た」と記録する。メッセージは古い順に
       // 処理するので、この値は単調に進む。
       if (email.receivedAt) lastProcessedReceivedAt = email.receivedAt
+      currentReceivedAt = email.receivedAt || null
       if (!email.threadId) continue
 
       // 件名ベースの返信検知: 未処理タスクと同じ件名（Re: 等を除く）のメールが
@@ -1051,6 +1060,29 @@ export async function runPipeline({ force = false, actor = 'システム（自�
       }
     } catch (err) {
       summary.errors.push(String(err.message || err))
+      // 失敗したメールは次の巡回で拾い直す（failedReceivedAt の宣言のコメント参照）
+      if (currentReceivedAt) {
+        const t = new Date(currentReceivedAt).getTime()
+        if (Number.isFinite(t) && (failedReceivedAt === null || t < failedReceivedAt)) failedReceivedAt = t
+      }
+      // 応答の解釈に失敗した呼び出しも料金はかかっているので、利用量に計上する（2026-12-17〜。
+      // 以前は記録されず、利用量の画面が実額より少なく出ていた）
+      if (err.usage && (err.usage.input_tokens || err.usage.output_tokens)) {
+        usageInput += err.usage.input_tokens || 0
+        usageOutput += err.usage.output_tokens || 0
+        classifyCalls += 1
+        budget.use(1)
+        try {
+          await addTodayUsage(supabase, {
+            input: err.usage.input_tokens || 0,
+            output: err.usage.output_tokens || 0,
+            calls: 1,
+            provider: aiProvider,
+          })
+        } catch (usageErr) {
+          console.error('失敗した分類の利用量の記録に失敗:', usageErr)
+        }
+      }
       // クレジット不足なら以降の分類も必ず失敗するので打ち切る
       if (err.isBillingError) {
         billingError = String(err.message || err)
@@ -1452,13 +1484,21 @@ export async function runPipeline({ force = false, actor = 'システム（自�
   // まだ本文も見ていないメールが次回の対象から外れて永久に取りこぼされるため。
   // 積み残しがある間は同じ窓を再取得することになるが、処理済み・業務外判定済みの
   // メッセージは本文取得より前にスキップするので、Claude課金もGmailの通信も増えない。
-  if (mailTruncated) {
+  if (mailTruncated || failedReceivedAt !== null) {
     // 予算切れで積み残した回は「現在時刻」まで進めてはいけない（まだ本文も見ていない
     // メールが次回の対象から外れ、永久に取りこぼす）。処理を終えた最後のメールの
     // 受信時刻まで進め、残りは次の巡回で続きから拾う。同じ秒に届いた別のメールを
     // 落とさないよう1秒戻す（重複は既存の重複判定で弾かれるだけなので害はない）。
     // 受信時刻が1件も取れていない（＝1通も処理できなかった）ときは進めない。
-    const base = lastProcessedReceivedAt ? new Date(lastProcessedReceivedAt).getTime() : NaN
+    // 処理に失敗したメールがあれば、その受信時刻より先へは進めない（2026-12-17〜）。
+    // 成功済みのメールはIDで本文取得前にスキップされるので、拾い直しで費用が増えるのは
+    // 失敗したメールの分だけ。失敗が続くと取得位置が止まり、凍結検知の E で気づける。
+    let base = mailTruncated
+      ? lastProcessedReceivedAt
+        ? new Date(lastProcessedReceivedAt).getTime()
+        : NaN
+      : Date.now() + 1000
+    if (failedReceivedAt !== null) base = Number.isFinite(base) ? Math.min(base, failedReceivedAt) : failedReceivedAt
     if (Number.isFinite(base)) {
       const { error } = await supabase
         .from('settings')
