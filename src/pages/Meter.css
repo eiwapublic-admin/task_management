@@ -387,3 +387,8 @@ button.meter-photo { cursor: zoom-in; }
 .meter-gas-scans { list-style: none; margin: var(--space-2) 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .meter-gas-scans li { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .meter-gas-scans li > span:first-child { word-break: break-all; }
+
+/* テナントマスタ: 案内メールの宛先欄＋メール作成アイコン（2026-12-09） */
+.tenant-mail-row { display: flex; align-items: center; gap: var(--space-2); }
+.tenant-mail-row > .ui-input { flex: 1; min-width: 0; }
+.tenant-mail-row > .icon-btn-mail:disabled { opacity: 0.45; cursor: default; }

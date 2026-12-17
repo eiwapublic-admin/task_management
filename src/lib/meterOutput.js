@@ -57,7 +57,7 @@ export const METER_OUTPUT_COLUMNS = [
   'A20_テナントマスタ::c_入居月度',
   '請求先合算_メーター値',
   '請求先合算_空調外調_合計',
-  'A20_検針記録データ::検針時刻',
+  'A20_検針記録データ::検針時刻', // METER_TIME_COLUMN
   'A00_MainControl::g_外調データ係数',
 ]
 
@@ -88,6 +88,15 @@ function tidy(n) {
 }
 
 // 小数第 n 位で四捨五入（FileMaker の Round と同じく、0.5 は絶対値の大きい方へ。浮動小数の誤差を避けて指数表記で丸める）
+// 請求対象期間の月。ふつうは検針日の前月の1日〜末日。
+// 月の半ばに検針するメータ（さくらテナントのガス・水道 01-A-G・01-A-W など）は翌月度の扱いで、検針日はそのまま残すので、
+// 検針日が11日以降なら検針日と同じ月の1日〜末日とする（FileMaker は検針日を便宜上翌月1日にしていた。2026-12-02 依頼）
+export function billingPeriodMonth(readOn) {
+  if (!readOn) return null
+  const month = readOn.slice(0, 7)
+  return Number(readOn.slice(8, 10)) > 10 ? month : shiftMonth(month, -1)
+}
+
 export function roundTo(n, digits) {
   const v = tidy(n)
   const r = Math.round(Number(`${Math.abs(v)}e${digits}`))
@@ -223,7 +232,7 @@ export function buildMeterOutput({ month, tenants, meters, readings, acUsage, oa
     const acOaTotal = freeMonth ? 0 : oaBilling + (acBilling || 0)
 
     const readOn = reading?.read_on || null
-    const periodMonth = readOn ? shiftMonth(readOn.slice(0, 7), -1) : null
+    const periodMonth = billingPeriodMonth(readOn)
 
     return {
       code,
@@ -324,11 +333,16 @@ export function excelSerial(cell) {
   return null
 }
 
+// 検針時刻の列。写真ファイルの時刻の違いでどうしても FileMaker と揃わないことがあるので、突き合わせで外せるようにする
+export const METER_TIME_COLUMN = 'A20_検針記録データ::検針時刻'
+
 /**
  * 組み立てた出力と、xlsx の先頭シート（xlsxRead.js の readFirstSheetRows の結果）を全セル比べる。
- * @returns {{ cells: number, problems: { row: number, col: number, column: string, meterNo: string, expected: any, actual: any }[] }}
+ * ignoreColumns に入れた列（列名）は比べない（セル数にも数えない）。
+ * @returns {{ cells: number, problems: { row: number, col: number, column: string, kind: 'date'|'time'|null, meterNo: string, expected: any, actual: any }[] }}
  */
-export function compareMeterOutput(output, sheetRows) {
+export function compareMeterOutput(output, sheetRows, { ignoreColumns = [] } = {}) {
+  const ignored = new Set(ignoreColumns)
   const [head = [], ...rows] = sheetRows
   const problems = []
   METER_OUTPUT_COLUMNS.forEach((name, c) => {
@@ -341,12 +355,15 @@ export function compareMeterOutput(output, sheetRows) {
     if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-6
     return a === b
   }
+  // 日付・時刻の列（相違表で通し番号でなく日付・時刻の形で見せるため）
+  const kinds = METER_OUTPUT_COLUMNS.map((_, c) => output.rows.find((r) => r[c] && typeof r[c] === 'object')?.[c].type || null)
   let cells = 0
   const n = Math.max(rows.length, output.rows.length)
   for (let i = 0; i < n; i++) {
     const e = rows[i] || []
     const o = output.rows[i] || []
     for (let c = 0; c < METER_OUTPUT_COLUMNS.length; c++) {
+      if (ignored.has(METER_OUTPUT_COLUMNS[c])) continue
       cells++
       const actual = excelSerial(o[c] ?? null)
       const expected = e[c] ?? null
@@ -355,6 +372,7 @@ export function compareMeterOutput(output, sheetRows) {
           row: i + 2,
           col: c + 1,
           column: METER_OUTPUT_COLUMNS[c],
+          kind: kinds[c],
           meterNo: String(o[2] ?? e[2] ?? ''),
           expected,
           actual,
@@ -363,4 +381,20 @@ export function compareMeterOutput(output, sheetRows) {
     }
   }
   return { cells, problems }
+}
+
+// 相違表のセル。日付・時刻の列は Excel の通し番号を yyyy/mm/dd・hh:mm:ss に直して見せる
+export function formatCompareCell(v, kind) {
+  if (v == null || v === '') return '（空）'
+  if (typeof v === 'number' && kind === 'date') {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000)
+    return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`
+  }
+  if (typeof v === 'number' && kind === 'time') {
+    const sec = Math.round((v - Math.floor(v)) * 86400) % 86400
+    const pad = (x) => String(x).padStart(2, '0')
+    return `${pad(Math.floor(sec / 3600))}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}`
+  }
+  if (typeof v === 'number') return String(Math.round(v * 1e6) / 1e6)
+  return String(v)
 }

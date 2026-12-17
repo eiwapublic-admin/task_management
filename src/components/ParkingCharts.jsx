@@ -68,14 +68,32 @@ export function MonthlyTrendChart({ data }) {
   )
 }
 
-// ランキング（横棒）。テナント別・車別の両方で使う共通部品
-export function RankingBarList({ items, emptyText = '該当するデータがありません。' }) {
+// ランキング（横棒）。テナント別・車別の両方で使う共通部品。
+// onSelect を渡すと行をタップできる（テナント別 → 違反履歴PDF。2026-12-09）
+export function RankingBarList({ items, emptyText = '該当するデータがありません。', onSelect, selectHint }) {
   if (items.length === 0) return <p className="ui-empty parking-ranking-empty">{emptyText}</p>
   const max = Math.max(1, ...items.map((i) => i.count))
   return (
     <ol className="parking-ranking-list">
       {items.map((item, i) => (
-        <li className="parking-ranking-row" key={item.key} title={`${item.label}: ${item.count}件`}>
+        <li
+          className={`parking-ranking-row${onSelect ? ' is-clickable' : ''}`}
+          key={item.key}
+          title={onSelect && selectHint ? `${item.label}: ${item.count}件（${selectHint}）` : `${item.label}: ${item.count}件`}
+          role={onSelect ? 'button' : undefined}
+          tabIndex={onSelect ? 0 : undefined}
+          onClick={onSelect ? () => onSelect(item) : undefined}
+          onKeyDown={
+            onSelect
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onSelect(item)
+                  }
+                }
+              : undefined
+          }
+        >
           <span className="parking-ranking-rank">{i + 1}</span>
           <span className="parking-ranking-label">{item.label}</span>
           <span className="parking-ranking-track">

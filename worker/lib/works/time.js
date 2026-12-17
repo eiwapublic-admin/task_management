@@ -108,3 +108,23 @@ export function distanceM(lat1, lng1, lat2, lng2) {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2
   return Math.round(2 * R * Math.asin(Math.sqrt(a)))
 }
+
+// 残業・休日時間（分）の自動計算（2026-12-08 依頼元の要望）
+//   ・予定勤務日以外の日（holidayDay）: 勤務時間（実績）をまるごと休日時間
+//   ・それ以外: 予定の時間帯の外で働いた時間（予定より早い出勤＋遅い退勤）を残業時間
+//   実績の出勤・退勤がそろっていなければ 0。手で直した値（overtime_minutes / holiday_minutes）があればそちらを使う
+export function overtimeHoliday(s, holidayDay) {
+  const worked = s.actual_minutes
+  let overtime = 0
+  let holiday = 0
+  if (worked != null && s.actual_start && s.actual_end) {
+    if (holidayDay) holiday = worked
+    else {
+      const out = Math.max(0, toMin(s.plan_start) - toMin(s.actual_start)) + Math.max(0, toMin(s.actual_end) - toMin(s.plan_end))
+      overtime = Math.min(out, worked)
+    }
+  }
+  const ot = s.overtime_minutes ?? overtime
+  const hol = s.holiday_minutes ?? holiday
+  return { overtime: ot, holiday: hol, overtime_auto: overtime, holiday_auto: holiday, normal: Math.max(0, (worked ?? s.minutes ?? 0) - ot - hol) }
+}

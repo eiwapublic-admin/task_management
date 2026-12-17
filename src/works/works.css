@@ -79,7 +79,7 @@
 .works-content {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 20px 16px 20px;
   padding-top: calc(20px + env(safe-area-inset-top));
 }
 
@@ -98,7 +98,7 @@
     display: none;
   }
   .works-content {
-    padding: 12px 12px 24px;
+    padding: 12px 12px 12px;
     padding-top: calc(12px + env(safe-area-inset-top));
   }
   .works-tabbar {
@@ -211,6 +211,60 @@
 
 .works-btn-accent:hover {
   background: var(--works-accent-deep);
+}
+
+/* 画面の上部: 左に操作の行、右上に［＋］（新規追加）。画面タイトルは置かない
+   （メニューの反転で今いる画面がわかるため。2026-12-03 依頼元の要望） */
+.works-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.works-head > .works-row-actions {
+  flex: 1;
+  min-width: 0;
+}
+.works-add-btn {
+  margin-left: auto;
+  margin-bottom: 12px;
+  background: var(--works-accent);
+  border-color: var(--works-accent);
+  color: var(--works-accent-ink);
+}
+.works-add-btn:hover:not(:disabled) {
+  background: var(--works-accent-deep);
+  border-color: var(--works-accent-deep);
+}
+.works-add-btn.is-inline {
+  margin-left: 0;
+  margin-bottom: 0;
+}
+
+/* 設定: 項目ごとの即時保存の状態（カード見出しの右） */
+.works-card-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.works-save-state {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.works-save-state.is-ok { color: var(--works-accent-deep); }
+
+/* 設定: 労務管理者（リスト選択＋ゴミ箱） */
+.works-manager-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.works-manager-row .ui-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
 }
 
 .works-clickable tbody tr {
@@ -367,7 +421,7 @@
 .works-month { min-width: 7em; text-align: center; font-size: var(--fs-lg); }
 .works-sep { width: 12px; }
 .works-staff-select { width: auto; max-width: 260px; }
-.works-cal-summary { margin: 4px 0 8px; color: var(--text-muted); }
+.works-cal-summary { margin-left: auto; color: var(--text-muted); white-space: nowrap; }
 .works-cal-summary strong { color: var(--text-strong); }
 .works-cal {
   display: grid;
@@ -409,6 +463,10 @@
   text-overflow: ellipsis;
 }
 .works-cal-shift.is-manual { border-left: 3px solid var(--works-accent); }
+/* 実績（出勤の記録）がない予定は背景色なし（2026-12-09 依頼元の要望） */
+.works-cal-shift.is-no-actual { background: none; }
+/* 休日勤務の実績（予定勤務日以外の日の勤務、または休日時間あり）は薄いピンク（2026-12-09 依頼元の要望） */
+.works-cal-shift.is-holiday-work { background: #fde4ec; }
 .works-cal-site { display: block; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
 .works-all table { font-size: var(--fs-xs); }
 .works-all th, .works-all td { padding: 4px; text-align: center; white-space: nowrap; }
@@ -484,6 +542,8 @@
 .works-content .ui-table thead th.is-holiday { color: #ffd0d0; }
 .works-content .ui-table thead th.is-sat { color: #cfe3ff; }
 .works-content .ui-table thead th.is-company { color: #ffe7a8; }
+/* マスター画面（スタッフ・出勤パターン・現場）の一覧は見出しをグレーにして勤務管理の画面と見分ける */
+.works-content .works-master-table thead th { background: #5f6670; }
 
 /* 明細行は 1 行おきに色を変える */
 .works-content .ui-table tbody tr:nth-child(even) > td { background: #f4f1fa; }
@@ -1095,6 +1155,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   min-width: 40px;
   padding-left: 10px;
   padding-right: 10px;
@@ -1118,13 +1179,24 @@
 }
 
 /* 日の詳細: 見出しの右の「休暇を申請する」、予定の行の右端の「変更」「削除」 */
-.works-modal-head-extra { margin-left: auto; }
+.works-modal-head-extra { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.works-head-btn { white-space: nowrap; }
 .works-modal-head-extra + .icon-btn-close { margin-left: 0; }
 .works-leave-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+}
+/* 休暇申請は濃い赤の塗りボタン（2026-12-10） */
+.btn-primary.works-leave-btn {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+.btn-primary.works-leave-btn:hover:not(:disabled) {
+  background: #991b1b;
+  border-color: #991b1b;
 }
 .works-plan-line {
   display: flex;
@@ -1224,3 +1296,355 @@
   background: var(--works-accent-soft);
 }
 .works-check-item .works-muted { font-size: 12px; }
+
+/* 交通費の入力（components/TransportMonth.jsx。2026-12-02） */
+.works-fare-input { width: 7em; text-align: right; }
+.works-fare-input.is-error { border-color: #c62828; }
+.works-fare-table td { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
+.works-fare-table td .ui-input { min-width: 0; }
+.works-fare-work { font-size: var(--fs-sm); min-width: 9em; }
+.works-fare-off td { background: var(--surface-2, #f7f7f9); }
+.works-fare-sun { color: #c62828; }
+.works-fare-sat { color: #1f5fbf; }
+.works-fare-total { font-size: var(--fs-sm); color: var(--text-muted); }
+.works-fare-total strong { color: var(--text-strong); font-size: var(--fs-md, 1rem); }
+.works-cal-fare { display: block; color: #956900; font-size: 0.85em; }
+
+/* 設定: 休憩の行は狭い幅でもゴミ箱を同じ行に置く */
+.works-break-row { flex-wrap: nowrap; gap: 4px; }
+.works-break-row .ui-input { min-width: 0; }
+
+/* スタッフ一覧: PC で横スクロールしないよう余白を詰め、長くなりうる欄だけ折り返す（2026-12-03） */
+.works-staff-table th,
+.works-staff-table td { padding-left: 10px; padding-right: 10px; }
+.works-scroll .ui-table td.works-wrap,
+.works-scroll .ui-table th.works-wrap { white-space: normal; }
+.works-staff-table td.works-wrap { min-width: 7em; }
+.works-sub { display: block; font-size: var(--fs-xs); }
+
+/* 時刻の入力例（2026-12-08） */
+.works-time-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+/* 日の詳細: 有給休暇・特別休暇のボタン（2026-12-08） */
+.works-leave-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.works-leave-chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 2px solid var(--works-accent);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--works-accent-deep);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.works-leave-chip.is-on {
+  background: var(--works-accent);
+  color: var(--works-accent-ink);
+}
+.works-leave-chip:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.works-leave-chip.is-on:disabled { opacity: 0.8; }
+.works-leave-toggle-note { font-size: var(--fs-xs); }
+.works-cal-leave {
+  display: block;
+  width: fit-content;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #e6f4ea;
+  color: #1e6b34;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+/* 日の詳細: 残業・休日時間（2026-12-08） */
+.works-extra {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-strong);
+}
+.works-extra-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.works-extra-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.works-extra-input {
+  width: 4.5em;
+  text-align: right;
+}
+.works-extra-unit { font-size: var(--fs-xs); }
+.works-extra-tools {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* 交通費の入力: 月額の欄（2026-12-08） */
+.works-fare-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--works-accent);
+  border-radius: 8px;
+  background: var(--works-accent-soft);
+}
+.works-fare-month-note { flex-basis: 100%; font-size: var(--fs-xs); }
+
+/* スタッフ詳細のタブ（2026-12-08 依頼元の要望: タブだと気づきにくいので目立たせる） */
+.works-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border-bottom: 3px solid var(--works-accent);
+}
+.works-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px 8px;
+  border: 2px solid var(--works-accent);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: var(--works-accent-soft);
+  color: var(--works-accent-deep);
+  font: inherit;
+  cursor: pointer;
+}
+.works-tab + .works-tab { margin-left: -2px; }
+.works-tab:hover { background: rgba(107, 79, 179, 0.18); }
+.works-tab.is-active {
+  background: var(--works-accent);
+  color: var(--works-accent-ink);
+}
+.works-tab-label { font-size: 1.1em; font-weight: 700; }
+.works-tab-sub { font-size: var(--fs-xs); opacity: 0.85; }
+
+/* 勤務一覧（2026-12-08）: 選択のチェック、皆勤、有休の当月 */
+.works-pick { width: 32px; }
+.works-pick input { width: 18px; height: 18px; }
+.works-perfect { color: #1e6b34; font-weight: 700; }
+.works-leave-month { color: #c0392b; font-weight: 700; }
+.works-sub-head { font-size: var(--fs-xs); font-weight: 400; }
+.ui-table .works-pick {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 36px;
+  width: 36px;
+  max-width: 36px;
+  padding-left: 4px;
+  padding-right: 4px;
+  background: var(--bg-surface);
+}
+.ui-table thead th.works-pick,
+.ui-table tfoot th.works-pick { z-index: 3; }
+
+/* 日の詳細: 当月のまとめ（2026-12-08） */
+.works-month-totals {
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+.works-month-totals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+.works-month-totals-grid > div > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px dotted var(--border-strong);
+}
+.works-month-totals-grid span { color: var(--text-muted); }
+
+/* 勤務体系: 曜日の下の「休日勤務」（赤字）と交通費（2026-12-08） */
+.works-week-day { display: flex; flex-direction: column; gap: 4px; }
+.works-holiday-check {
+  color: #c0392b;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.works-week-fare { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-muted); }
+.works-week-fare .ui-input { text-align: right; }
+.works-holiday-note { color: #c0392b; }
+@media (max-width: 640px) {
+  .works-week > .works-week-day { flex-wrap: wrap; }
+  .works-week-day > .ui-field { flex: 1 1 100%; flex-direction: row; align-items: center; gap: 10px; }
+  .works-week-day > .ui-field > span { flex: 0 0 1.6em; font-weight: 700; }
+  .works-week-day > .ui-field > .ui-select { flex: 1 1 auto; min-width: 0; }
+  .works-week-fare { flex-direction: row; align-items: center; gap: 6px; }
+  .works-week-fare .ui-input { width: 7em; }
+}
+
+/* 勤務一覧（2026-12-08 2 回目）: 横スクロールしない幅、⚠️、凡例 */
+.works-monthly-legend { text-align: right; font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: 2px; }
+.works-monthly-compact th,
+.works-monthly-compact td { padding-left: 6px; padding-right: 6px; }
+.works-alert-mark {
+  margin-right: 4px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  font-size: 1.05em;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.works-multi-print { display: inline-flex; gap: 4px; align-items: center; }
+.works-multi-print .ui-select { width: auto; }
+.works-row-right { margin-left: auto; display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+/* 勤務体系の曜日別の設定（2026-12-08）: 1 行 = 曜日・祝日・休館日。DOM は列ごとに並べ、タブキーが縦に進むようにする */
+.works-sched-grid {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1.3fr) 12.5em minmax(0, 1fr) 5em 7em;
+  grid-template-rows: repeat(10, auto);
+  grid-auto-flow: column;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.works-sched-grid > * {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-subtle, #e5e5e5);
+}
+.works-sched-head {
+  background: var(--bg-subtle);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  min-height: 32px;
+}
+.works-sched-head.is-red { color: #c0392b; justify-content: center; }
+.works-sched-label { font-weight: 700; }
+.works-sched-label.is-special { color: var(--works-accent-deep); }
+.works-sched-grid > :nth-child(10n) { border-bottom: none; }
+.works-sched-cell.is-center { justify-content: center; }
+.works-sched-cell .ui-select { width: 100%; }
+.works-sched-fee { width: 100%; text-align: right; }
+.works-sched-break { gap: 4px; }
+.works-sched-break .ui-input { width: 5.2em; min-width: 0; padding-left: 4px; padding-right: 4px; text-align: center; }
+.works-sched-break .ui-input::placeholder { color: var(--text-muted); opacity: 0.6; }
+.works-sched-break-na { font-size: var(--fs-xs); color: var(--text-muted); }
+.works-holiday-box { width: 20px; height: 20px; accent-color: #c0392b; }
+.works-week-9 { grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); }
+@media (max-width: 640px) {
+  .works-sched-grid { grid-template-columns: 3em minmax(0, 1fr) 4.2em minmax(0, 1fr) 3.4em 4.8em; }
+  .works-sched-break { flex-direction: column; gap: 2px; }
+  .works-sched-break-sep { display: none; }
+  .works-sched-break .ui-input { width: 100%; padding: 4px; }
+  .works-sched-grid > * { padding: 4px; }
+  .works-sched-head { font-size: var(--fs-xs); }
+}
+
+/* スタッフ詳細は勤務体系の曜日別の表（休憩の時刻を含む）が収まるよう広めに（2026-12-10） */
+.ui-modal.is-xl { max-width: 1200px; }
+
+/* スタッフ詳細のタブを 1 行・低く（2026-12-08） */
+.works-tab { padding: 6px 8px; }
+.works-tab-label { font-size: 1em; }
+/* 勤務体系の上段（2026-12-10）: 下の曜日別の表と同じ列の grid（枠線ぶんも透明の線で合わせる）。
+   左 3 列＝適用開始日・皆勤手当の対象、4 列目＝主な現場（勤務場所の列と左端をそろえる）、6 列目＝月額交通費 */
+.works-sched-top {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1.3fr) 12.5em minmax(0, 1fr) 5em 7em;
+  align-items: end;
+  row-gap: 8px;
+  border: 1px solid transparent;
+  border-top: 0;
+  border-bottom: 0;
+}
+.works-sched-top > * { padding: 0 8px; min-width: 0; }
+.works-sched-top-left { grid-column: 1 / 4; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; padding-left: 0; }
+.works-sched-from { flex: 0 0 11em; }
+.works-sched-perfect { flex: 0 0 auto; padding-bottom: 10px; white-space: nowrap; }
+.works-sched-main { grid-column: 4; }
+.works-sched-month { grid-column: 6; }
+.works-sched-month > span { white-space: nowrap; }
+.works-sched-edit { padding: 4px 14px; }
+@media (max-width: 640px) {
+  .works-sched-top { grid-template-columns: 3em minmax(0, 1fr) 4.2em minmax(0, 1fr) 3.4em 4.8em; }
+  .works-sched-top > * { padding: 0 4px; }
+  .works-sched-top-left { padding-left: 0; }
+  .works-sched-month { grid-column: 5 / 7; }
+}
+
+/* スタッフ別の「n月のまとめ」（勤務・手当と交通費・有給休暇のカード。2026-12-08） */
+.works-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16em, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.works-sum-card { margin: 0; }
+.works-sum-head { font-weight: 700; color: var(--works-accent-deep); margin-bottom: 4px; }
+.works-sum-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--border-strong);
+}
+.works-sum-row > span { color: var(--text-muted); white-space: nowrap; }
+.works-sum-row > b { text-align: right; }
+.works-sum-row small { display: block; font-weight: 400; font-size: var(--fs-xs); }
+.works-icon-wrap { line-height: 0; }
+
+/* 勤務一覧（2026-12-09）: 実績・予定、有休の当月・残を別の列にして右寄せ。実績は太字。見出しは 2 段 */
+.works-content .works-monthly td.works-col-actual,
+.works-content .works-monthly th.works-col-actual { font-weight: 700; }
+.works-monthly .works-perfect,
+.works-not-perfect { font-size: 1.15em; }
+.works-not-perfect { color: #b42318; font-weight: 700; }
+.works-content .works-monthly thead tr:first-child th { height: 30px; box-sizing: border-box; }
+.works-content .works-monthly thead tr.works-head-sub th {
+  top: 30px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.works-content .works-monthly thead th.works-group { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.4); padding-top: 2px; padding-bottom: 2px; }
+
+/* スタッフ別カレンダー（2026-12-09）: 特休・有休は右寄せの塗りつぶし（特休＝濃い緑、有休＝濃い赤、字は白） */
+.works-cal-leaves {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.works-cal-leaves .works-cal-leave {
+  display: inline-block;
+  color: #fff;
+}
+.works-cal-leaves .works-cal-leave.is-special { background: #1b5e20; }
+.works-cal-leaves .works-cal-leave.is-paid { background: #b71c1c; }

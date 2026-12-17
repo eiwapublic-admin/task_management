@@ -4,8 +4,11 @@ import Modal from '../components/Modal.jsx'
 import { useList } from '../components/useList.js'
 import { api, hhmm } from '../lib/api.js'
 import KeyCell from '../components/KeyCell.jsx'
+import AddButton from '../components/AddButton.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 export default function Patterns() {
+  const fillRef = useFillHeight()
   const { items, error, reload } = useList('/api/works/patterns')
   const [edit, setEdit] = useState(null)
   const [showStopped, setShowStopped] = useState(false)
@@ -13,20 +16,17 @@ export default function Patterns() {
 
   return (
     <>
-      <div className="works-sticky">
-        <h1 className="works-title">出勤パターン</h1>
+      <div className="works-sticky works-head">
         <div className="works-row-actions">
-          <button type="button" className="btn-primary works-btn-accent" onClick={() => setEdit({ name: '', start_time: '09:00', end_time: '17:00', telework: false, active: true })}>
-            ＋ 新しいパターン
-          </button>
           <label className="works-muted">
             <input type="checkbox" checked={showStopped} onChange={(e) => setShowStopped(e.target.checked)} /> 停止中も表示
           </label>
         </div>
+        <AddButton label="新しいパターン" onClick={() => setEdit({ name: '', start_time: '09:00', end_time: '17:00', telework: false, active: true })} />
       </div>
       {error && <p className="works-error">{error}</p>}
-      <div className="ui-table-wrap works-scroll">
-        <table className="ui-table works-clickable">
+      <div className="ui-table-wrap works-scroll" ref={fillRef}>
+        <table className="ui-table works-clickable works-master-table">
           <thead>
             <tr><th className="works-key">タイプ名</th><th>出勤予定</th><th>退勤予定</th><th>テレワーク</th><th>状態</th></tr>
           </thead>

@@ -468,3 +468,109 @@ end $$;
 --   （空のときは eWorks 管理者全員）。申請が来たら労務管理者へ、承認・却下は本人へプッシュ通知する
 -- =============================================================================
 alter table works_settings add column if not exists labor_manager_ids uuid[] not null default '{}';
+
+-- =============================================================================
+-- 日別の交通費（2026-12-02 依頼元の要望。docs/eworks-plan.md 9章 works_days の一部を先行）
+--   スタッフ × 日に 1 行。給与入力のときに管理者が日ごとの交通費（円）と交通機関などの補足を入れる。
+--   出勤簿の「交通費」欄・「交通費計」と、勤務一覧の交通費計に出す。金額も補足も空にすると行を消す
+-- =============================================================================
+create table if not exists works_days (
+  id             uuid primary key default gen_random_uuid(),
+  staff_id       uuid not null references works_staff(id) on delete cascade,
+  work_date      date not null,
+  transport_fee  integer check (transport_fee is null or transport_fee between 0 and 1000000),
+  transport_note text,
+  updated_by     uuid references users(id) on delete set null,
+  updated_at     timestamptz not null default now(),
+  unique (staff_id, work_date)
+);
+create index if not exists works_days_date_idx on works_days (work_date);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['works_days'] loop
+    execute format('grant select, insert, update, delete on %I to service_role', t);
+    execute format('alter table %I enable row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
+  end loop;
+end $$;
+
+-- =============================================================================
+-- 残業・休日時間、月額の交通費、休日勤務扱いの曜日（2026-12-08 依頼元の要望）
+--   ・works_shifts.overtime_minutes / holiday_minutes: 管理者が手で直した残業・休日時間（分）。null は自動計算
+--       自動計算: 予定勤務日以外の日（勤務体系で休みの曜日・祝日・休館日・会社休日、休日勤務扱いの曜日）の勤務時間 → 休日時間
+--                 それ以外の日は、予定の時間帯の外で働いた時間（予定より早い出勤・遅い退勤） → 残業時間
+--   ・works_staff_schedules.holiday_weekdays: 予定は作るが、勤務時間を休日時間として数える曜日（0=日〜6=土）
+--   ・works_staff_schedules.monthly_transport_fee: 月額の交通費（定期代など。円）。予定を作るとき、その月の交通費に入れる
+--   ・works_months: スタッフ × 月の交通費（月額分）。その月の交通費 = 月額分 + 日別（works_days）の合計
+--       transport_auto = true は勤務体系の月額から自動で入れた行（予定を作り直すと勤務体系の金額に合わせる）。
+--       管理者が手で直すと false（以後は自動で上書きしない）。後で月締め（皆勤・通勤・状態）の列もここに足す
+-- =============================================================================
+alter table works_shifts add column if not exists overtime_minutes integer check (overtime_minutes is null or overtime_minutes between 0 and 1440);
+alter table works_shifts add column if not exists holiday_minutes  integer check (holiday_minutes  is null or holiday_minutes  between 0 and 1440);
+alter table works_staff_schedules add column if not exists holiday_weekdays smallint[] not null default '{}';
+alter table works_staff_schedules add column if not exists monthly_transport_fee integer check (monthly_transport_fee is null or monthly_transport_fee between 0 and 1000000);
+
+create table if not exists works_months (
+  id             uuid primary key default gen_random_uuid(),
+  staff_id       uuid not null references works_staff(id) on delete cascade,
+  month          text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  transport_fee  integer check (transport_fee is null or transport_fee between 0 and 1000000),
+  transport_note text,
+  transport_auto boolean not null default false,
+  updated_by     uuid references users(id) on delete set null,
+  updated_at     timestamptz not null default now(),
+  unique (staff_id, month)
+);
+create index if not exists works_months_month_idx on works_months (month);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['works_months'] loop
+    execute format('grant select, insert, update, delete on %I to service_role', t);
+    execute format('alter table %I enable row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
+  end loop;
+end $$;
+
+-- =============================================================================
+-- 皆勤手当・曜日別の交通費（2026-12-08 依頼元の要望）
+--   ・works_staff.perfect_attendance: 皆勤手当の対象（スタッフごと）
+--   ・works_settings.perfect_attendance_amount: 皆勤手当の金額（円。既定 3,000）
+--   ・works_months.perfect_attendance: その月の皆勤を固定する値（null は自動: 予定の日数 ≦ 実績の日数でオン）。
+--       FileMaker から移した月はここに FileMaker の皆勤を入れる
+--   ・works_staff_schedules.weekday_transport_fees: 曜日ごとの交通費（円。日〜土の 7 要素、null はなし）。
+--       予定を作るとき、日ごとの交通費（works_days）に入れる
+--   ・works_days.transport_auto: 曜日別の金額から自動で入れた行（予定の作り直しで入れ直す。手で直すと false）
+-- =============================================================================
+alter table works_staff add column if not exists perfect_attendance boolean not null default false;
+alter table works_settings add column if not exists perfect_attendance_amount integer not null default 3000 check (perfect_attendance_amount between 0 and 1000000);
+alter table works_months add column if not exists perfect_attendance boolean;
+alter table works_staff_schedules add column if not exists weekday_transport_fees integer[] not null default array[null,null,null,null,null,null,null]::integer[];
+alter table works_days add column if not exists transport_auto boolean not null default false;
+
+-- =============================================================================
+-- 勤務体系の「祝日」「休館日」の行（2026-12-08 依頼元の要望）
+--   special_patterns: { "holiday": 祝日の出勤パターン, "closed": 休館日（日曜・祝日以外）の出勤パターン }
+--     値は null = 休み、'weekday' = 曜日どおり、パターンの id。
+--   それまでの「祝日も勤務する」（holiday_work）・「休館日も勤務する」（works_staff.closed_day_work）の置き換え。
+--   移し替え: チェックがオンだった人は 'weekday'（＝それまでと同じ予定の作り方）。古い列は残すが使わない。
+--   holiday_weekdays・weekday_transport_fees も 7 = 祝日、8 = 休館日 の番号で持つ
+-- =============================================================================
+alter table works_staff_schedules add column if not exists special_patterns jsonb not null default '{}'::jsonb;
+update works_staff_schedules sc
+   set special_patterns = jsonb_strip_nulls(jsonb_build_object(
+         'holiday', case when sc.holiday_work then 'weekday' end,
+         'closed',  case when st.closed_day_work then 'weekday' end))
+  from works_staff st
+ where st.id = sc.staff_id and sc.special_patterns = '{}'::jsonb and (sc.holiday_work or st.closed_day_work);
+
+-- =============================================================================
+-- 曜日別の勤務場所・現場の許容距離を空欄可に（2026-12-08 依頼元の要望）
+--   weekday_site_ids: 行ごと（日〜土・祝日・休館日の 9 要素）の例外の勤務場所。null は主な現場。予定を作るときに優先する
+--   works_sites.radius_m: 空欄可（位置のチェックでは既定の 300m）
+-- =============================================================================
+alter table works_staff_schedules add column if not exists weekday_site_ids uuid[] not null default array[null,null,null,null,null,null,null,null,null]::uuid[];
+alter table works_sites alter column radius_m drop not null;

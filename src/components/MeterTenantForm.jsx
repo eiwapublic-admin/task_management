@@ -3,6 +3,7 @@ import useBodyScrollLock from '../lib/useBodyScrollLock'
 import { TENANT_PROFILE_FIELDS, askChangeReason, saveMeterTenant } from '../lib/meter'
 import { jstToday } from '../lib/tenants'
 import MeterHistoryList from './MeterHistoryList'
+import MailtoIcon from './MailtoIcon'
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -163,17 +164,23 @@ export default function MeterTenantForm({ tenant: original, onClose, onSaved, on
               label="初月無料にしない"
             />
           </div>
-          <label className="ui-field">
-            <span>案内メールの宛先</span>
-            <input
-              type="text"
-              className="ui-input"
-              inputMode="email"
-              value={form.notice_emails}
-              onChange={set('notice_emails')}
-              placeholder="複数のときは「,」で区切る"
-            />
-          </label>
+          {/* 宛先欄の右にメール作成アイコン（2026-12-09 依頼）。保存前でも今入っている宛先で新規メールを開く。
+              宛先が空のときは押せない */}
+          <div className="ui-field">
+            <label htmlFor="tenant-notice-emails">案内メールの宛先</label>
+            <div className="tenant-mail-row">
+              <input
+                id="tenant-notice-emails"
+                type="text"
+                className="ui-input"
+                inputMode="email"
+                value={form.notice_emails}
+                onChange={set('notice_emails')}
+                placeholder="複数のときは「,」で区切る"
+              />
+              <MailtoIcon address={form.notice_emails} />
+            </div>
+          </div>
           <p className="ui-note">ビルメンの案内メールを送るアドレスです。未退去の間だけ送ります。</p>
 
           {/* 基本情報・緊急連絡先はそれぞれ枠で囲み、背景色を変えて範囲を分かりやすくする（2026-10-29 依頼）。

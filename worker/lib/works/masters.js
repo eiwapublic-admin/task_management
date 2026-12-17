@@ -4,6 +4,7 @@
 import { json } from '../http.js'
 import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
+import { todayJst } from './time.js'
 
 const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -22,6 +23,7 @@ const SCHEMAS = {
     status: (v) => { if (!['active', 'leave', 'retired'].includes(v)) throw new Error('在籍状態が正しくありません'); return v },
     default_pattern_id: (v) => { const s = str(v); if (s && !UUID_RE.test(s)) throw new Error('出退勤パターンが正しくありません'); return s },
     closed_day_work: (v) => !!v,
+    perfect_attendance: (v) => !!v, // 皆勤手当の対象（2026-12-08）
     punch_method: (v) => { if (!['qr', 'self', 'proxy'].includes(v)) throw new Error('出退勤の入力方法が正しくありません'); return v },
     report_name: str,
     note: str,
@@ -40,7 +42,8 @@ const SCHEMAS = {
     address: str,
     lat: (v) => (v === '' || v == null ? null : Number(v)),
     lng: (v) => (v === '' || v == null ? null : Number(v)),
-    radius_m: (v) => { const n = Number(v); if (!Number.isInteger(n) || n < 10 || n > 5000) throw new Error('許容距離は 10〜5000m で入力してください'); return n },
+    // 許容距離は空欄可（2026-12-08。空欄は位置のチェックで既定の 300m）
+    radius_m: (v) => { if (v === '' || v == null) return null; const n = Number(v); if (!Number.isInteger(n) || n < 10 || n > 5000) throw new Error('許容距離は 10〜5000m で入力してください'); return n },
     active: (v) => !!v,
   },
 }
@@ -79,6 +82,7 @@ export async function handleMaster(req, table) {
     if (req.method === 'GET') {
       const { data, error: e } = await supabase.from(table).select('*').order(ORDER[table])
       if (e) throw e
+      if (table === 'works_staff') await attachMainSite(supabase, data)
       return json({ items: data.map(hideSecret) })
     }
     const body = await req.json().catch(() => ({}))
@@ -103,6 +107,20 @@ export async function handleMaster(req, table) {
     console.error(`works ${table} 失敗:`, err)
     return json({ error: '処理に失敗しました' }, 500)
   }
+}
+
+// スタッフ一覧に「主な現場」を付ける（2026-12-03）: 今日有効な勤務体系の主な現場。
+// 今日より後に始まる勤務体系しか無い人は、いちばん早く始まるものを使う
+async function attachMainSite(supabase, staff) {
+  const { data, error } = await supabase.from('works_staff_schedules').select('staff_id, valid_from, main_site_id').order('valid_from')
+  if (error) throw error
+  const today = todayJst()
+  const byStaff = new Map()
+  for (const r of data || []) {
+    const cur = byStaff.get(r.staff_id)
+    if (!cur || r.valid_from <= today) byStaff.set(r.staff_id, r)
+  }
+  for (const s of staff) s.main_site_id = byStaff.get(s.id)?.main_site_id || null
 }
 
 const LABEL = { works_staff: 'スタッフ', works_shift_patterns: '出退勤パターン', works_sites: '現場' }
@@ -150,14 +168,40 @@ export async function handleSchedules(req) {
         return json({ error: '例外休憩が正しくありません' }, 400)
       }
     }
+    // 月額の交通費（定期代など。円。2026-12-08）
+    const rawFee = String(b.monthly_transport_fee ?? '').replace(/[,，円¥￥\s]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    if (rawFee !== '' && (!/^\d+$/.test(rawFee) || Number(rawFee) > 1000000)) return json({ error: '月額の交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
+    const fee = rawFee === '' || Number(rawFee) === 0 ? null : Number(rawFee)
+    const wfees = []
+    // 行ごとの例外の勤務場所（日〜土・祝日・休館日の 9 要素。null は主な現場。2026-12-08）
+    const siteIds = Array.from({ length: 9 }, (_, i) => (Array.isArray(b.weekday_site_ids) ? b.weekday_site_ids[i] : null) || null)
+    if (siteIds.some((v) => v && !UUID_RE.test(v))) return json({ error: '曜日別の勤務場所が正しくありません' }, 400)
+    // 祝日・休館日の行の出勤パターン（null = 休み、'weekday' = 曜日どおり、uuid）
+    const special = {}
+    for (const k of ['holiday', 'closed']) {
+      const v = b.special_patterns?.[k] || null
+      if (v && v !== 'weekday' && !UUID_RE.test(v)) return json({ error: '祝日・休館日の出勤パターンが正しくありません' }, 400)
+      special[k] = v
+    }
+    for (let i = 0; i < 9; i++) {
+      const raw = String((Array.isArray(b.weekday_transport_fees) ? b.weekday_transport_fees[i] : '') ?? '').replace(/[,，円¥￥\s]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      if (raw !== '' && (!/^\d+$/.test(raw) || Number(raw) > 1000000)) return json({ error: '曜日ごとの交通費は 0〜1,000,000 の整数（円）で入力してください' }, 400)
+      wfees.push(raw === '' || Number(raw) === 0 ? null : Number(raw))
+    }
     const row = {
       staff_id: b.staff_id,
       valid_from: b.valid_from,
       main_site_id: b.main_site_id && UUID_RE.test(b.main_site_id) ? b.main_site_id : null,
       weekday_pattern_ids: ids.map((v) => v || null),
       break_overrides: overrides,
-      holiday_work: !!b.holiday_work,
-      commute_allowance: !!b.commute_allowance,
+      // 予定は作るが休日時間として数える曜日（0=日〜6=土。2026-12-08）
+      // 0〜6 = 日〜土、7 = 祝日、8 = 休館日（plans.js の dayRule）
+      holiday_weekdays: [...new Set((Array.isArray(b.holiday_weekdays) ? b.holiday_weekdays : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 8))].sort(),
+      special_patterns: special,
+      weekday_site_ids: siteIds,
+      monthly_transport_fee: fee,
+      // 曜日ごとの交通費（円。日〜土・祝日・休館日の 9 要素、null はなし）。予定を作るとき日ごとの交通費に入れる（2026-12-08）
+      weekday_transport_fees: wfees,
       updated_at: new Date().toISOString(),
     }
     const { data, error: e } = await supabase.from('works_staff_schedules').upsert(row, { onConflict: 'staff_id,valid_from' }).select('*').single()
@@ -210,7 +254,11 @@ export async function handleSettings(req) {
     // 労務管理者（スタッフの id。2026-11-25）
     const managers = [...new Set((Array.isArray(b.labor_manager_ids) ? b.labor_manager_ids : []).map(String))]
     if (managers.length > 20 || managers.some((id) => !UUID_RE.test(id))) return json({ error: '労務管理者の指定が正しくありません' }, 400)
+    // 皆勤手当の金額（円。2026-12-08）
+    const perfectAmount = b.perfect_attendance_amount === undefined ? undefined : Number(b.perfect_attendance_amount)
+    if (perfectAmount !== undefined && !(Number.isInteger(perfectAmount) && perfectAmount >= 0 && perfectAmount <= 1000000)) return json({ error: '皆勤手当の金額は 0〜1,000,000 の整数（円）で入力してください' }, 400)
     const row = {
+      ...(perfectAmount !== undefined ? { perfect_attendance_amount: perfectAmount } : {}),
       labor_manager_ids: managers,
       alert_rules: rules,
       alerts_from: b.alerts_from || null,

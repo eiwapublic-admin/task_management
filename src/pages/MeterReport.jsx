@@ -12,7 +12,7 @@ import {
   meterMonthLabel,
 } from '../lib/meter'
 import { formatValue } from '../lib/meterMonth'
-import { buildMeterOutput, compareMeterOutput } from '../lib/meterOutput'
+import { buildMeterOutput, compareMeterOutput, formatCompareCell as formatCell, METER_TIME_COLUMN } from '../lib/meterOutput'
 import {
   buildMeterDataXlsx,
   buildRepairDataXlsx,
@@ -28,12 +28,6 @@ import './Meter.css'
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
-function formatCell(v) {
-  if (v == null || v === '') return '（空）'
-  if (typeof v === 'number') return String(Math.round(v * 1e6) / 1e6)
-  return String(v)
-}
-
 // 出力と報告（Phase 3。2026-11-10〜。docs/meter-plan.md 5章・6章。FileMaker の「Excel出力」「報告」）。
 //   ① 検針データ_yyyy年mm月分.xlsx（47列）… 検針値・空調データ・マスタから組み立てる。FileMaker の xlsx と突き合わせもできる
 //   ② 修理データ_yyyy年mm月分.xlsx（7列）… 検針月度の前月にテナントへ設置した備品（蛍光ランプ）
@@ -46,7 +40,10 @@ export default function MeterReport() {
   const [repair, setRepair] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
-  const [compared, setCompared] = useState(null)
+  // 突き合わせに使った FileMaker の xlsx（読み込んだ行）。チェックボックスを切り替えたら読み直さずに比べ直す
+  const [fmSheet, setFmSheet] = useState(null)
+  // 検針時刻の相違を無視する（写真ファイルの時刻の違いで揃わないことがあるので既定は無視）
+  const [ignoreTime, setIgnoreTime] = useState(true)
 
   const load = useCallback(async () => {
     setError('')
@@ -62,7 +59,7 @@ export default function MeterReport() {
   useEffect(() => {
     setData(null)
     setRepair(null)
-    setCompared(null)
+    setFmSheet(null)
     load()
   }, [load])
 
@@ -124,8 +121,14 @@ export default function MeterReport() {
   const compareWith = (file) =>
     run('compare', async () => {
       const rows = await readFirstSheetRows(await file.arrayBuffer())
-      setCompared({ fileName: file.name, ...compareMeterOutput(output, rows) })
+      setFmSheet({ fileName: file.name, rows })
     })
+
+  const compared = useMemo(() => {
+    if (!fmSheet || !output) return null
+    const ignoreColumns = ignoreTime ? [METER_TIME_COLUMN] : []
+    return { fileName: fmSheet.fileName, ...compareMeterOutput(output, fmSheet.rows, { ignoreColumns }) }
+  }, [fmSheet, output, ignoreTime])
 
   const loading = (!data || !repair) && !error
   const ready = !!(output && repair)
@@ -218,16 +221,20 @@ export default function MeterReport() {
                     }}
                   />
                 </label>
+                <label className="meter-check">
+                  <input type="checkbox" checked={ignoreTime} onChange={(e) => setIgnoreTime(e.target.checked)} />
+                  検針時刻の相違を無視する
+                </label>
               </div>
               {compared &&
                 (compared.problems.length === 0 ? (
                   <p className="meter-check-ok">
-                    {compared.fileName} と {compared.cells}セルすべて一致しました。
+                    {compared.fileName} と {compared.cells}セルすべて一致しました{ignoreTime ? '（検針時刻は除く）' : ''}。
                   </p>
                 ) : (
                   <>
                     <p className="meter-check-ng">
-                      {compared.fileName} と {compared.problems.length}セル違います（{compared.cells}セル中）。
+                      {compared.fileName} と {compared.problems.length}セル違います（{compared.cells}セル中{ignoreTime ? '・検針時刻は除く' : ''}）。
                     </p>
                     <div className="ui-table-wrap">
                       <table className="ui-table meter-check-table">
@@ -248,8 +255,8 @@ export default function MeterReport() {
                               <td>
                                 {p.col}. {p.column}
                               </td>
-                              <td>{formatCell(p.expected)}</td>
-                              <td>{formatCell(p.actual)}</td>
+                              <td>{formatCell(p.expected, p.kind)}</td>
+                              <td>{formatCell(p.actual, p.kind)}</td>
                             </tr>
                           ))}
                         </tbody>

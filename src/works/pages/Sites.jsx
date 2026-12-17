@@ -4,11 +4,14 @@ import Modal from '../components/Modal.jsx'
 import { useList } from '../components/useList.js'
 import { api } from '../lib/api.js'
 import KeyCell from '../components/KeyCell.jsx'
+import AddButton from '../components/AddButton.jsx'
+import { useFillHeight } from '../components/useFillHeight.js'
 
 // QR の作成（ZXing）は発行のときだけ読み込む
 const QrSheet = lazy(() => import('../components/QrSheet.jsx'))
 
 export default function Sites() {
+  const fillRef = useFillHeight()
   const { items, error, reload } = useList('/api/works/sites')
   const [edit, setEdit] = useState(null)
   const [qr, setQr] = useState(null)
@@ -29,18 +32,14 @@ export default function Sites() {
   }
   return (
     <>
-      <div className="works-sticky">
-        <h1 className="works-title">現場</h1>
-        <div className="works-row-actions">
-          <button type="button" className="btn-primary works-btn-accent" onClick={() => setEdit({ code: '', name: '', detail: '', address: '', lat: '', lng: '', radius_m: 300, active: true })}>
-            ＋ 新しい現場
-          </button>
-        </div>
+      <div className="works-sticky works-head">
+        <div className="works-row-actions" />
+        <AddButton label="新しい現場" onClick={() => setEdit({ code: '', name: '', detail: '', address: '', lat: '', lng: '', radius_m: '', active: true })} />
       </div>
       {error && <p className="works-error">{error}</p>}
       {qrError && <p className="works-error">{qrError}</p>}
-      <div className="ui-table-wrap works-scroll">
-        <table className="ui-table works-clickable">
+      <div className="ui-table-wrap works-scroll" ref={fillRef}>
+        <table className="ui-table works-clickable works-master-table">
           <thead>
             <tr><th className="works-key">作業名称</th><th>作業詳細</th><th>位置</th><th>QR</th><th>状態</th><th /></tr>
           </thead>
@@ -49,7 +48,7 @@ export default function Sites() {
               <tr key={s.id} onClick={() => setEdit({ ...s, lat: s.lat ?? '', lng: s.lng ?? '' })}>
                 <KeyCell name={s.name} code={s.code} />
                 <td>{s.detail}</td>
-                <td>{s.lat != null && s.lng != null ? `登録済み（${s.radius_m}m）` : <span className="works-muted">未登録</span>}</td>
+                <td>{s.lat != null && s.lng != null ? `登録済み（${s.radius_m ?? 300}m）` : <span className="works-muted">未登録</span>}</td>
                 <td>{s.has_qr ? `発行済み（${new Date(s.qr_issued_at).toLocaleDateString('ja-JP')}）` : <span className="works-muted">未発行</span>}</td>
                 <td>{s.active ? '使用中' : <span className="ui-badge">停止</span>}</td>
                 <td onClick={(e) => e.stopPropagation()}>
@@ -99,7 +98,7 @@ function SiteForm({ value, onClose, onSaved }) {
       <div className="ui-field-row">
         <label className="ui-field"><span>緯度</span><input className="ui-input" inputMode="decimal" value={v.lat} onChange={set('lat')} /></label>
         <label className="ui-field"><span>経度</span><input className="ui-input" inputMode="decimal" value={v.lng} onChange={set('lng')} /></label>
-        <label className="ui-field"><span>許容距離（m）</span><input className="ui-input" inputMode="numeric" value={v.radius_m} onChange={set('radius_m')} /></label>
+        <label className="ui-field"><span>許容距離（m・省略可）</span><input className="ui-input" inputMode="numeric" value={v.radius_m ?? ''} placeholder="300" onChange={set('radius_m')} /></label>
       </div>
       <p className="ui-note">緯度・経度は、地図アプリで現場を長押しすると表示される数字を貼り付けます。QR 打刻（Phase 3）で、打刻した場所がこの距離の内側かを確かめます。</p>
       <label><input type="checkbox" checked={v.active} onChange={set('active')} /> 使用中</label>

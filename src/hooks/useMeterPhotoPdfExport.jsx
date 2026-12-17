@@ -6,6 +6,7 @@ import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
 import { fetchMeterPhotoBlob } from '../lib/meter'
 import { getReportPdfPreviewUrl } from '../lib/reports'
+import { createPrintablePdf } from '../lib/printablePdf'
 
 // 写真の読み込みが終わってから撮る（終わる前に撮ると空白になる）
 function waitForImages(root) {
@@ -55,7 +56,7 @@ export default function useMeterPhotoPdfExport() {
       try {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         await waitForImages(sheetsRef.current)
-        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+        const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
         for (const [i, el] of [...sheetsRef.current.querySelectorAll('.mps-sheet')].entries()) {
           // 写真が主なので JPEG で埋め込む（PNG だと数十MBになる）
           const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff' })
@@ -66,7 +67,7 @@ export default function useMeterPhotoPdfExport() {
         const filename = `検針写真_${y}年${m}月分.pdf`
         const blob = pdf.output('blob')
         // iOS のホーム画面アプリでも開けるよう、実URLの iframe でアプリ内に表示する（他のPDFと同じ）
-        const url = await getReportPdfPreviewUrl(blob, filename, 'meter-photos')
+        const url = await getReportPdfPreviewUrl(pdf.printBlob(), filename, 'meter-photos')
         setPreview({ filename, url, blob })
       } finally {
         document.body.classList.remove('pdf-capture-mode')

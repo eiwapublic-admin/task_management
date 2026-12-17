@@ -28,6 +28,7 @@ import { meterFileMonth } from '../lib/meterXlsx'
 import './Dashboard.css'
 import './Bilmen.css'
 import './TenantMail.css'
+import MailtoIcon from '../components/MailtoIcon'
 
 // メール送付管理（旧「テナントへのメール」。2026-11-16 改名。雛型からの一斉メール。2026-10-29〜）。
 // 2026-11-16〜 ガス検針票の送付メール（検針 Phase 4）も雛型の1つとして出す（GAS_TEMPLATE_ID）。
@@ -834,7 +835,12 @@ function RecipientsTab({ settings, setSettings, recipients, setRecipients }) {
                   <tr key={`${r.tenant_id}-${r.email}`}>
                     <td>{floorLabel(r.floor)}</td>
                     <td>{r.tenant_name}</td>
-                    <td>{r.email}</td>
+                    <td>
+                      <span className="mail-address">
+                        <MailtoIcon address={r.email} compact />
+                        {r.email}
+                      </span>
+                    </td>
                   </tr>
                 ))
               )}
@@ -880,11 +886,14 @@ function RecipientsTab({ settings, setSettings, recipients, setRecipients }) {
                       />
                     </td>
                     <td>
-                      <input
-                        className="ui-input is-compact"
-                        value={draft.email}
-                        onChange={(e) => updateDraft(r.id, { email: e.target.value })}
-                      />
+                      <div className="mail-address-input">
+                        <MailtoIcon address={draft.email} compact />
+                        <input
+                          className="ui-input is-compact"
+                          value={draft.email}
+                          onChange={(e) => updateDraft(r.id, { email: e.target.value })}
+                        />
+                      </div>
                     </td>
                     <td>
                       <input

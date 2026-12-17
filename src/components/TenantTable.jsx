@@ -1,6 +1,7 @@
 import { Fragment, useMemo } from 'react'
 import { formatDate, groupTenantsByFloor, jstToday } from '../lib/tenants'
 import './TenantTable.css'
+import MailtoIcon from './MailtoIcon'
 
 function floorHead(floor) {
   return floor ? (floor === 'B' ? 'B1F' : `${floor}F`) : '階なし（共用エリアなど）'
@@ -54,7 +55,18 @@ export default function TenantTable({ tenants, includeMovedOut, meterCount = nul
                   <td className="is-nowrap">{formatDate(t.moved_in_on)}</td>
                   <td className="is-nowrap">{formatDate(t.moved_out_on)}</td>
                   {meterCount && <td className="is-numeric">{meterCount.get(t.id) || ''}</td>}
-                  {showMail && <td className="tenant-mail-cell">{(t.notice_emails || []).join(', ')}</td>}
+                  {showMail && (
+                    <td className="tenant-mail-cell">
+                      <div className="mail-address-list">
+                        {(t.notice_emails || []).map((m) => (
+                          <span key={m} className="mail-address">
+                            <MailtoIcon address={m} compact />
+                            {m}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                  )}
                   <td className="is-nowrap">
                     {movedOut && <span className="ui-badge">退去済み</span>}
                     {movingOut && <span className="ui-badge is-warn">退去予定</span>}

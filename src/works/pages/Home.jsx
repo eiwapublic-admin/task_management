@@ -89,7 +89,6 @@ export default function Home({ user }) {
 
   return (
     <>
-      <h1 className="works-title">ホーム</h1>
       <p style={{ marginTop: 0 }}>{user?.staff ? `${user.staff.name} さん` : user?.display_name ? `${user.display_name} さん` : ''}</p>
       {user?.works_admin && <AlertBanner />}
       {user?.staff ? (

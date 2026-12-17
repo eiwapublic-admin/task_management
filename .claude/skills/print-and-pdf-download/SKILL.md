@@ -1,6 +1,6 @@
 ---
 name: print-and-pdf-download
-description: Add "print this" and/or "download as PDF" to a React/Next.js page — both for a small static panel (poster, QR sheet, notice) and for a wide data table / multi-page report. Covers hard-won gotchas that look unrelated but recur: (1) iOS/iPadOS home-screen PWAs (standalone display-mode) cannot call window.print() at all — so on PWA-first apps @media print tuning is worthless and PDF download is the ONLY export that works, for tables too; (2) toggling a body class + @media print to show/hide a "print sheet" tends to produce a blank second printed page — print via a fresh isolated window.open() document instead; (3) forcing that sheet to exactly one page's physical size (height:297mm + @page{margin:0}) fights the OS print margin and spills onto a phantom second page; (4) html2canvas 1.x throws "Attempting to parse an unsupported color function oklch" on Tailwind v4 (whose default palette is oklch) — use the html2canvas-pro fork, but do NOT blanket-migrate working captures to it, as pro can break mm-based/custom-CSS layouts; (5) capturing an element that lives inside overflow-x:auto only captures the visible slice — re-render it off-screen at full width during capture; plus canvas slicing for multi-page PDFs, and never swallowing the capture error. Use whenever adding print/PDF export, when "print doesn't work on iPhone/iPad", when a PDF comes out blank/clipped/broken, or when print output shows an unexpected blank extra page.
+description: Add "print this" and/or "download as PDF" to a React/Next.js page — both for a small static panel (poster, QR sheet, notice) and for a wide data table / multi-page report. Covers hard-won gotchas that look unrelated but recur: (1) iOS/iPadOS home-screen PWAs (standalone display-mode) cannot call window.print() at all — so on PWA-first apps @media print tuning is worthless and PDF download is the ONLY export that works, for tables too; (2) toggling a body class + @media print to show/hide a "print sheet" tends to produce a blank second printed page — print via a fresh isolated window.open() document instead; (3) forcing that sheet to exactly one page's physical size (height:297mm + @page{margin:0}) fights the OS print margin and spills onto a phantom second page; (4) html2canvas 1.x throws "Attempting to parse an unsupported color function oklch" on Tailwind v4 (whose default palette is oklch) — use the html2canvas-pro fork, but do NOT blanket-migrate working captures to it, as pro can break mm-based/custom-CSS layouts; (5) capturing an element that lives inside overflow-x:auto only captures the visible slice — re-render it off-screen at full width during capture; plus canvas slicing for multi-page PDFs, and never swallowing the capture error; (9) Mac Safari prints an in-app-previewed PDF ~8mm too high — use src/lib/printablePdf.js (createPrintablePdf/printBlob) and never "fix" it by printing images as HTML. Use whenever adding print/PDF export, when "print doesn't work on iPhone/iPad", when a PDF comes out blank/clipped/broken, or when print output shows an unexpected blank extra page.
 ---
 
 # Print + PDF download (React/Next.js)
@@ -335,6 +335,55 @@ shared implementation — every PDF-preview hook in this app (`useInspectionPdfE
 passed to `AttachmentPreview` instead of keeping its own local `sharePdf` copy, so this fix — and any
 future one like it — only needs to happen in one place.
 
+### Gotcha 9 — Safari prints an in-app-previewed PDF about 8mm too high
+
+**Symptom (Mac Safari, 2026-12-02):** the PDF looks right in the in-app preview (Gotcha 8's
+iframe) and prints correctly when downloaded and printed from Preview.app. But pressing the
+preview modal's 「プリント」 (`iframe.contentWindow.print()`) in Safari prints the whole page about
+**8mm higher**: the top line of the header is cut off and the top margin is visibly smaller. The
+paper size was A4 and the scale 100%, so it is not a Letter/A4 mismatch. Do not send the user to
+check the paper size first.
+
+**Cause:** where the PDF lands when Safari prints it is up to Safari's PDF plugin. The app cannot
+control the placement of a PDF page from CSS or from the PDF itself.
+
+**Fix (confirmed on paper by the user):** in Safari only, build a second "print" PDF whose page
+contents are moved **8mm down**, and give *that* to the preview iframe. Keep the download / share /
+mail-attachment PDF unshifted. This lives in **`src/lib/printablePdf.js`**:
+
+```js
+import { createPrintablePdf } from '../lib/printablePdf'
+// same arguments as new jsPDF(...); addPage / addImage / setProperties / output work the same
+const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
+pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST')
+const blob = pdf.output('blob')                                   // download, share, mail
+const previewUrl = await getReportPdfPreviewUrl(pdf.printBlob(), filename, kind) // preview = what 「プリント」 prints
+setPreview({ filename, url: previewUrl, blob })                   // PdfPreviewActions still gets the unshifted blob
+```
+
+- Every A4-portrait form that has a preview 「プリント」 uses it: 廃棄物, 残塩, 備品伝票, 自主検査表,
+  検針写真, ビルメン連絡票/予定表, ガス・水道お渡し票, eWorks 出勤簿. **New forms must use it too.**
+- The bottom 8mm of the image falls off the page in the print PDF. Every current form has at least
+  8mm of bottom padding. **Check the bottom margin before using it on a new form.**
+- **A4 landscape is deliberately not shifted** (会議室, テナント一覧, QR). Nobody has measured how
+  Safari offsets landscape. Measure it on a real print before adding an offset there.
+- The preview shown in the app (Safari only) has an 8mm larger top margin than the downloaded
+  PDF. That is expected. Tell the user so they don't report it as a bug.
+
+**Approaches that failed. Do not retry them (PRs #206–#208, all reverted):** dropping the PDF
+and printing the page *images* as HTML with `@page { size: A4; margin: 0 }`, either through a
+hidden 0×0 iframe or by printing the app page with everything else hidden. Chromium (`page.pdf()`)
+showed them pixel-perfect. Real Safari shifted the sheet **up by 3mm, then 14mm, then 16mm**: an
+inconsistent amount, worse than the original problem, visible already in the print preview. Two
+more traps hit along the way: the app CSP (`style-src 'self'`) silently blocks an inline
+`<style>` inside an `about:blank`/`srcdoc` iframe (`style.sheet` is `null`), and an
+`adoptedStyleSheets` workaround then "works" in Chromium only.
+
+**Lesson:** a Chromium print-to-PDF check proves nothing about Safari printing. If the fix can't be
+checked in real Safari, prefer the smallest change to the path that is already known to behave
+consistently (here, the PDF path with a constant 8mm offset). Ask the user for a screenshot of the
+Safari print preview. It shows the placement before anything reaches paper.
+
 ## PDF download: html2canvas + jsPDF (no font embedding needed)
 
 `jsPDF`'s built-in fonts (Helvetica/Times/Courier) don't support Japanese or most non-Latin
@@ -512,3 +561,6 @@ this skill is a runtime/rendering failure that only a real device shows. Open th
   that is exactly how the QR sheet got broken by a fix aimed at the report (Gotcha 5).
 - On iOS check both a normal Safari tab (print works) and an installed home-screen icon (print
   button hidden; PDF download still works).
+- **Printing from the preview (Gotcha 9):** a Chromium check is not enough. Ask the user to press
+  「プリント」 in Mac Safari and compare the print preview (or the paper) with the downloaded PDF
+  printed from Preview.app. The top margins must match.

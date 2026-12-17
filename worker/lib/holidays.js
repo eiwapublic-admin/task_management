@@ -11,11 +11,19 @@
 
 const HOLIDAYS_URL = 'https://holidays-jp.github.io/api/v1/date.json'
 
+// 取得した祝日データは Worker の isolate 内にも6時間覚え、同じ isolate では外部へ取りに行かない
+// （2026-12-09。日報一覧を開くたびの待ちと、外部リクエストの上限〔無料プラン1回50件〕の節約）
+const MEMORY_TTL_MS = 6 * 60 * 60 * 1000
+let memo = null
+
 export async function fetchHolidays() {
+  if (memo && memo.expires > Date.now()) return memo.data
   const res = await fetch(HOLIDAYS_URL, {
     cf: { cacheTtl: 86400, cacheEverything: true },
   })
   if (!res.ok) throw new Error(`祝日データの取得に失敗しました (${res.status})`)
   // { "2026-01-01": "元日", ... } という形式
-  return res.json()
+  const data = await res.json()
+  memo = { data, expires: Date.now() + MEMORY_TTL_MS }
+  return data
 }
