@@ -85,7 +85,10 @@ export async function classifyEmail(email, context, documents = []) {
       },
       body: JSON.stringify({
         model,
-        max_tokens: hasDocs ? 1500 : 400,
+        // 出力上限。通常の応答は 300 トークン前後だが、項目が長くなると 400 では足りず
+        // JSON が途中で切れて解釈に失敗していた（2026-12-15 15:45）。料金は実際に出力した
+        // ぶんだけなので、上限を上げても平常時の費用は変わらない。
+        max_tokens: hasDocs ? 2000 : 1000,
         system,
         messages: [{ role: 'user', content }],
       }),
@@ -108,13 +111,20 @@ export async function classifyEmail(email, context, documents = []) {
 
   const data = await res.json()
   const text = (data.content || []).map((b) => b.text || '').join('')
-  const parsed = extractJson(text)
-  if (!parsed) {
-    throw new Error(`Claude の応答をJSONとして解釈できませんでした: ${text.slice(0, 200)}`)
-  }
   const usage = {
     input_tokens: data.usage?.input_tokens || 0,
     output_tokens: data.usage?.output_tokens || 0,
+  }
+  const parsed = extractJson(text)
+  if (!parsed) {
+    // 失敗しても呼び出しの料金はかかっているので、利用量を添えて投げる（呼び出し側で記録する）
+    const err = new Error(
+      data.stop_reason === 'max_tokens'
+        ? `Claude の応答が出力上限で途中で切れたため、分類できませんでした（次の巡回で再試行します）: ${text.slice(0, 200)}`
+        : `Claude の応答をJSONとして解釈できませんでした: ${text.slice(0, 200)}`
+    )
+    err.usage = usage
+    throw err
   }
   return { classification: parsed, usage }
 }
