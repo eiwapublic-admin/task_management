@@ -1,4 +1,5 @@
 import { formatTimeRange, formatRevisionLabel } from '../lib/bilmen'
+import BilmenClosedNotice from './BilmenClosedNotice'
 import './BilmenNoticeSheet.css'
 
 const WEEKDAY_LABELS_LONG = ['日', '月', '火', '水', '木', '金', '土']
@@ -25,6 +26,7 @@ export default function BilmenNoticeSheet({
   note,
   measuring,
   revisedOn,
+  closedRanges,
 }) {
   const [y, m] = month.split('-').map(Number)
   // 今月の注釈（5-4）は大見出しの直下・作業リストの上に1回だけ出す（8-2）。
@@ -81,6 +83,9 @@ export default function BilmenNoticeSheet({
           </div>
         ))}
       </div>
+
+      {/* 休館日のお知らせ（2026-12-21〜）。最終ページの下部、管理事務所名の上 */}
+      {isLastPage && <BilmenClosedNotice ranges={closedRanges} />}
 
       {isLastPage && <p className="bno-footer">{buildingName}管理事務所</p>}
     </div>

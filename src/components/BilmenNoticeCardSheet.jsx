@@ -1,5 +1,6 @@
 import { formatTimeRange, formatRevisionLabel } from '../lib/bilmen'
 import { weekdayInfo } from '../lib/reports'
+import BilmenClosedNotice from './BilmenClosedNotice'
 import './BilmenNoticeCardSheet.css'
 
 // カードの見出し帯に出す日付。紙面が狭いので「09/04（金）」まで詰める
@@ -29,6 +30,7 @@ export default function BilmenNoticeCardSheet({
   measuring,
   holidays,
   revisedOn,
+  closedRanges,
 }) {
   const [y, m] = month.split('-').map(Number)
   // 今月の注釈は1ページ目だけに出す（従来版と同じ。8-2）
@@ -98,6 +100,9 @@ export default function BilmenNoticeCardSheet({
           )
         })}
       </div>
+
+      {/* 休館日のお知らせ（2026-12-21〜）。最終ページの下部、管理事務所名の上 */}
+      {isLastPage && <BilmenClosedNotice ranges={closedRanges} />}
 
       {isLastPage && (
         <div className="bnc-foot">
