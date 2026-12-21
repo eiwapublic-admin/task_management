@@ -114,6 +114,8 @@ body.pdf-capture-mode .bsch-sheet {
 
 .bsch-day-row.is-saturday { background: #eaf4fb; }
 .bsch-day-row.is-holiday { background: #fbeaf0; }
+/* 土日祝以外の休館日（closed_days）も日曜・祝日と同じピンク地に（2026-12-21） */
+.bsch-day-row.is-closed { background: #fbeaf0; }
 .bsch-day-row.is-holiday.bsch-date-cell { color: #c00; }
 .bsch-day-row.is-saturday.bsch-date-cell { color: #06c; }
 

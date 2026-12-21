@@ -16,7 +16,7 @@ import './BilmenScheduleSheet.css'
 // 仕組みに頼らずとも「複数行にまたがるセル」を表現できるため、根本的に作り替えた。
 // 列幅・行の高さの計算方法・見た目は変えていない（各セルを .bsch-cell な div にして
 // grid-template-columns で列を、grid-auto-rows で行の高さを揃える）
-export default function BilmenScheduleSheet({ month, buildingName, items, holidays, outputDate, revisedOn }) {
+export default function BilmenScheduleSheet({ month, buildingName, items, holidays, closedDays = new Set(), outputDate, revisedOn }) {
   const total = daysInMonth(month)
   const [y, m] = month.split('-').map(Number)
 
@@ -69,7 +69,10 @@ export default function BilmenScheduleSheet({ month, buildingName, items, holida
 
         {days.map((d) => {
           const wd = weekdayInfo(d.date, holidays)
-          const rowClass = `bsch-day-row ${wd.className}`.trim()
+          // 休館日（日曜・祝日以外に手で休館日にした日）は背景だけピンクにする（2026-12-21）。
+          // 日付の文字色は曜日のまま（土曜の休館日なら青字＋ピンク地）
+          const closedClass = closedDays.has(d.date) && wd.className !== 'is-holiday' ? 'is-closed' : ''
+          const rowClass = `bsch-day-row ${wd.className} ${closedClass}`.replace(/\s+/g, ' ').trim()
           const span = Math.max(1, d.rows.length)
 
           const dateCell = (

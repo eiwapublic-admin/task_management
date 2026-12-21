@@ -4,7 +4,7 @@ import BilmenScheduleSheet from '../components/BilmenScheduleSheet'
 import AttachmentPreview from '../components/AttachmentPreview'
 import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
-import { getReportPdfPreviewUrl, todayJST } from '../lib/reports'
+import { fetchClosedDays, getReportPdfPreviewUrl, todayJST } from '../lib/reports'
 import { notifyTargets, BILMEN_BUILDING_NAME } from '../lib/bilmen'
 import { createPrintablePdf } from '../lib/printablePdf'
 
@@ -26,8 +26,11 @@ export default function useBilmenSchedulePdfExport() {
     try {
       const items = notifyTargets(schedules)
       const outputDate = todayJST().replaceAll('-', '/')
+      // 休館日（2026-12-21）。土日祝以外に手で休館日にした日も行をピンクにするため、
+      // 日報・自主検査表と同じ /api/report/closed-days から取る。取れなくても日程表は出す
+      const closed = await fetchClosedDays({ month }).catch(() => [])
 
-      setSheetData({ month, items, holidays, outputDate, revisedOn })
+      setSheetData({ month, items, holidays, closedDays: new Set(closed), outputDate, revisedOn })
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       if (!sheetRef.current) throw new Error('シートの準備に失敗しました')
 
@@ -69,6 +72,7 @@ export default function useBilmenSchedulePdfExport() {
             buildingName={BILMEN_BUILDING_NAME}
             items={sheetData.items}
             holidays={sheetData.holidays}
+            closedDays={sheetData.closedDays}
             outputDate={sheetData.outputDate}
             revisedOn={sheetData.revisedOn}
           />
