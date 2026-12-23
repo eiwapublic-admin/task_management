@@ -17,11 +17,9 @@ import useAttendanceSheetPdf from '../components/useAttendanceSheetPdf.jsx'
 import TabIcon from '../components/TabIcons.jsx'
 import TimeInput from '../../components/TimeInput.jsx'
 import TransportMonth from '../components/TransportMonth.jsx'
-import { transportTotal, usePastFares } from '../lib/fare.js'
+import { usePastFares } from '../lib/fare.js'
 import FareDatalists from '../components/FareDatalists.jsx'
 import { useFillHeight } from '../components/useFillHeight.js'
-
-const METHOD_LABEL = { qr: 'QR', self: '本人が入力', proxy: '管理者が代理入力' }
 
 function monthLabel(ym) {
   const [y, m] = ym.split('-')
@@ -138,13 +136,10 @@ export default function Calendar() {
     }
   }
 
-  // 予定〜交通費のサマリーは、ボタンの最後の行の右端に出す（2026-12-03 依頼元の要望。カレンダーを 1 行上げる）
-  const summary = data && staffId !== 'all' && staffId ? <MonthSummary data={data} fares={data.days?.[staffId] || {}} monthFare={data.month_fares?.[staffId]} /> : null
-
   return (
     <>
       <div className="works-sticky">
-        <div className="works-row-actions">
+        <div className="works-row-actions works-cal-nav">
           <button type="button" className="works-arrow" onClick={() => setMonth(addMonths(month, -1))} aria-label="前の月">‹</button>
           <strong className="works-month">{monthLabel(month)}</strong>
           <button type="button" className="works-arrow" onClick={() => setMonth(addMonths(month, 1))} aria-label="次の月">›</button>
@@ -158,43 +153,39 @@ export default function Calendar() {
                   <option key={s.id} value={s.id}>{s.code} {s.name}{s.status === 'leave' ? '（休職）' : ''}{s.id === me?.staff?.id ? '（自分）' : ''}</option>
                 ))}
               </select>
-              {current && <span className="works-muted works-nowrap">入力方法: {METHOD_LABEL[current.punch_method || 'qr']}</span>}
+              {current && (
+                <button type="button" className="btn-plain works-regen-btn" disabled={busy} onClick={() => generate(true)}>{busy ? '作成中…' : '予定再作成'}</button>
+              )}
             </>
           )}
-          {!((isAdmin && current) || selfInput) && summary}
         </div>
         {((isAdmin && current) || selfInput) && (
-          <div className="works-row-actions">
-            {isAdmin && current && (
-              <button type="button" className="btn-plain" disabled={busy} onClick={() => generate(true)}>{busy ? '作成中…' : '予定再作成'}</button>
-            )}
+          <div className="works-row-actions works-cal-tools">
             <button type="button" className="btn-plain" disabled={busy} onClick={fillMonth}>実績を予定通りに</button>
             {isAdmin && current && data && (
               <button type="button" className="btn-plain" onClick={() => setFareOpen(true)}>交通費入力</button>
             )}
-            {/* 右寄せ: 予定〜交通費のサマリーと、印刷（期間を選んでプリンタのボタン。2026-12-09 依頼元の要望） */}
-            <span className="works-row-right">
-              {summary}
-              {isAdmin && current && (
-                <span className="works-multi-print">
-                  <select className="ui-select" value={printMonths} onChange={(e) => setPrintMonths(Number(e.target.value))} aria-label="印刷する期間">
-                    {[1, 2, 3, 4, 6, 12].map((n) => <option key={n} value={n}>{n === 1 ? '当月' : `過去${n}か月`}</option>)}
-                  </select>
-                  <button
-                    type="button"
-                    className="btn-primary works-btn-accent works-print-btn"
-                    disabled={busy || sheetPdf.busy}
-                    onClick={() => (printMonths === 1
-                      ? sheetPdf.open(month, current.id)
-                      : sheetPdf.openMany(Array.from({ length: printMonths }, (_, i) => addMonths(month, i - printMonths + 1)), [current.id]))}
-                    title={printMonths === 1 ? `${monthLabel(month)}の出勤簿を印刷` : `${monthLabel(addMonths(month, 1 - printMonths))}〜${monthLabel(month)}の出勤簿を 1 つの PDF にします`}
-                    aria-label="出勤簿を印刷"
-                  >
-                    <TabIcon name="printer" size={20} />
-                  </button>
-                </span>
-              )}
-            </span>
+            {/* 右寄せ: 出勤簿の印刷（期間を選んでプリンタのボタン。2026-12-09 依頼元の要望） */}
+            {isAdmin && current && (
+              <span className="works-multi-print works-row-right">
+                <select className="ui-select" value={printMonths} onChange={(e) => setPrintMonths(Number(e.target.value))} aria-label="印刷する期間">
+                  {[1, 2, 3, 4, 6, 12].map((n) => <option key={n} value={n}>{n === 1 ? '当月' : `過去${n}か月`}</option>)}
+                </select>
+                <button
+                  type="button"
+                  className="btn-primary works-btn-accent works-print-btn"
+                  disabled={busy || sheetPdf.busy}
+                  onClick={() => (printMonths === 1
+                    ? sheetPdf.open(month, current.id)
+                    : sheetPdf.openMany(Array.from({ length: printMonths }, (_, i) => addMonths(month, i - printMonths + 1)), [current.id]))}
+                  title={printMonths === 1 ? `${monthLabel(month)}の出勤簿を印刷` : `${monthLabel(addMonths(month, 1 - printMonths))}〜${monthLabel(month)}の出勤簿を 1 つの PDF にします`}
+                  aria-label="出勤簿を印刷"
+                >
+                  <TabIcon name="printer" size={20} />
+                  <span className="works-pc-only">出勤簿</span>
+                </button>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -268,22 +259,6 @@ function dayClass(date, data) {
   if (data.company_holidays[date]) return 'is-company'
   if (w === 6) return 'is-sat'
   return ''
-}
-
-function MonthSummary({ data, fares, monthFare }) {
-  const total = data.items.reduce((a, s) => a + s.minutes, 0)
-  const workDays = new Set(data.items.map((s) => s.work_date)).size
-  const fare = transportTotal(fares, monthFare)
-  const over = data.items.reduce((a, s) => a + (s.overtime || 0), 0)
-  const hol = data.items.reduce((a, s) => a + (s.holiday || 0), 0)
-  return (
-    <span className="works-cal-summary">
-      予定 <strong>{workDays}</strong> 日・<strong>{hoursLabel(total)}</strong> 時間
-      {over > 0 && <>　残業 <strong>{hoursLabel(over)}</strong> 時間</>}
-      {hol > 0 && <>　休日 <strong>{hoursLabel(hol)}</strong> 時間</>}
-      {fare > 0 && <>　交通費計 <strong>{fare.toLocaleString('ja-JP')}</strong> 円</>}
-    </span>
-  )
 }
 
 function MonthGrid({ data, month, alerts = {}, days: fares = {}, leaves = {}, onDay }) {
