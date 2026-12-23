@@ -18,6 +18,9 @@ import { transportTotal } from '../lib/fare.js'
 import { useFillHeight } from '../components/useFillHeight.js'
 
 
+// 出退勤の入力方法の略号（出勤簿の印刷ボタンの下に小さく出す。2026-12-24 依頼元の要望）
+const METHOD_SHORT = { qr: 'QR', self: '本人', proxy: '管理者' }
+
 const hours2 = (min) => (min / 60).toFixed(2)
 
 function monthLabel(ym) {
@@ -180,7 +183,7 @@ export default function Monthly() {
                   <th className="center works-group" colSpan={2}>有休</th>
                   <th className="num" rowSpan={2}>特休<br /><span className="works-sub-head">当月</span></th>
                   <th className="num" rowSpan={2}>交通費<HelpTip text="この月の交通費（円）＝月額（定期代など）＋日ごとの交通費の合計です。" /></th>
-                  <th rowSpan={2} />
+                  <th className="center" rowSpan={2}>出勤簿</th>
                 </tr>
                 <tr className="works-head-sub">
                   <th className="num works-col-actual">実績</th>
@@ -240,10 +243,11 @@ export default function Monthly() {
                       <td className="num">{sm ? (sm.leave.period ? sm.leave.period.remain : '—') : ''}</td>
                       <td className="num">{sm?.leave.month_special ? <span className="works-leave-month">{sm.leave.month_special}</span> : ''}</td>
                       <td className="num">{r.fare ? r.fare.toLocaleString('ja-JP') : ''}</td>
-                      <td onClick={(e) => e.stopPropagation()}>
+                      <td className="works-sheet-cell" onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="btn-primary works-btn-accent works-print-btn" disabled={!!busy || sheetPdf.busy} onClick={() => sheetPdf.open(month, r.id)} title="出勤簿を印刷" aria-label="出勤簿を印刷">
-                          <TabIcon name="printer" size={20} />
+                          <TabIcon name="printer" size={18} />
                         </button>
+                        <span className="works-sheet-method" title="出退勤の入力方法">{METHOD_SHORT[r.punch_method || 'qr']}</span>
                       </td>
                     </tr>
                   )
