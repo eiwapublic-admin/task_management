@@ -36,6 +36,7 @@ const MeterAircon = lazy(() => import('./pages/MeterAircon'))
 const MeterReport = lazy(() => import('./pages/MeterReport'))
 const MeterGas = lazy(() => import('./pages/MeterGas'))
 const Reminders = lazy(() => import('./pages/Reminders'))
+const LostItems = lazy(() => import('./pages/LostItems'))
 const Waste = lazy(() => import('./pages/Waste'))
 const Paper = lazy(() => import('./pages/Paper'))
 
@@ -284,6 +285,15 @@ function App() {
           element={
             <RequireStaff>
               <Contacts />
+            </RequireStaff>
+          }
+        />
+        {/* 落とし物・忘れ物（拾得物）の管理（2026-12-23〜。旧 Excel「落とし物・拾得物一覧」の置き換え）。社員のみ */}
+        <Route
+          path="/lost-items"
+          element={
+            <RequireStaff>
+              <LostItems />
             </RequireStaff>
           }
         />

@@ -136,6 +136,13 @@ import {
   checkReminderNotifications,
 } from './lib/reminders.js'
 import {
+  handleLostItemList,
+  handleLostItemCreate,
+  handleLostItemUpdate,
+  handleLostItemDelete,
+  handleLostItemNoticeSave,
+} from './lib/lostItems.js'
+import {
   handleBilmenMasterList,
   handleBilmenMasterCreate,
   handleBilmenMasterUpdate,
@@ -1410,6 +1417,18 @@ async function route(req, env) {
     if (req.method === 'PATCH') return handleReminderUpdate(req)
     if (req.method === 'DELETE') return handleReminderDelete(req)
     return json({ error: 'Method Not Allowed' }, 405)
+  }
+
+  // --- 落とし物・忘れ物（拾得物）の管理（2026-12-23〜。ハンドラは worker/lib/lostItems.js） ---
+  if (pathname === '/api/lost-items') {
+    if (req.method === 'GET') return handleLostItemList(req)
+    if (req.method === 'POST') return handleLostItemCreate(req)
+    if (req.method === 'PATCH') return handleLostItemUpdate(req)
+    if (req.method === 'DELETE') return handleLostItemDelete(req)
+    return json({ error: 'Method Not Allowed' }, 405)
+  }
+  if (pathname === '/api/lost-items/notice') {
+    return req.method === 'PUT' ? handleLostItemNoticeSave(req) : json({ error: 'Method Not Allowed' }, 405)
   }
 
   // --- ビルメンテナンス管理（Phase 1。2026-09-02〜。ハンドラは worker/lib/bilmen.js） ---

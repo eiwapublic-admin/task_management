@@ -52,6 +52,7 @@ const FEATURE_TITLES = [
   { path: '/documents', title: '雛形ファイル' },
   { path: '/contacts', title: '連絡帳' },
   { path: '/manuals', title: '業務マニュアル' },
+  { path: '/lost-items', title: '落とし物・忘れ物' },
   { path: '/tenant-mail', title: 'メール送付管理' },
   { path: '/meter/masters', title: '検針マスタ', exact: true },
   { path: '/meter', title: '検針' },
@@ -437,6 +438,8 @@ export default function AppHeader({
               {!isOwner && <button onClick={() => goTo('/contacts')}>連絡帳</button>}
               {/* 業務マニュアル（2026-10-13）: 日常業務の手引書。いつでも参照できるよう連絡帳と並べて共通領域に置く */}
               {!isOwner && <button onClick={() => goTo('/manuals')}>業務マニュアル</button>}
+              {/* 落とし物・忘れ物（2026-12-23）: ダッシュボードの「その他機能」と同じく業務マニュアルの下に置く */}
+              {!isOwner && <button onClick={() => goTo('/lost-items')}>落とし物・忘れ物</button>}
               {/* 検針は2026-10-27に業務メニュー（NAV_ITEMS）へ移した（依頼）。ここから削除 */}
               {/* リマインダー（2026-09-07）: 従量課金事項・処理ログと同じくシステム運用上の
                   管理機能のため、全画面から1タップで開ける共通領域に置く */}

@@ -16,6 +16,7 @@ import {
   IconKanban,
   IconList,
   IconMail,
+  IconTag,
   IconRecycle,
   IconScale,
   IconYen,
@@ -390,6 +391,8 @@ export default function Portal() {
         { label: '業務マニュアル', icon: <IconBook size={20} />, path: '/manuals', staffOnly: true },
         // テナントへのメール（雛型からの一斉メール。2026-10-29〜）
         { label: 'メール送付管理', icon: <IconMail size={20} />, path: '/tenant-mail', staffOnly: true },
+        // 落とし物・忘れ物（拾得物）の管理（2026-12-23〜。依頼「その他メニューに追加」）
+        { label: '落とし物・忘れ物', icon: <IconTag size={20} />, path: '/lost-items', staffOnly: true },
       ]),
     },
     {
