@@ -1702,8 +1702,9 @@
   text-align: center;
 }
 
-/* スタッフ別の上部のボタンの字は「出勤簿」印刷ボタンと同じ大きさ（PC・iPad。2026-12-24 依頼元の要望） */
+/* 各画面の上部のボタンと切り替えボタンの字は「出勤簿」印刷ボタンと同じ大きさ（PC・iPad。2026-12-24 依頼元の要望）。
+   スマホは操作の行を 1 行に収めるため小さいまま */
 @media (min-width: 641px) {
-  .works-cal-nav .btn-plain,
-  .works-cal-tools .btn-plain { font-size: var(--fs-md); }
+  .works-sticky .btn-plain,
+  .works-content .ui-segmented-btn { font-size: var(--fs-md); }
 }
