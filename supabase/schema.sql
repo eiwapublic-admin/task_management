@@ -1589,3 +1589,5 @@ create trigger lost_items_set_updated_at before update on lost_items
 alter table lost_items enable row level security;
 revoke all on lost_items from anon, authenticated;
 grant select, insert, update, delete on lost_items to service_role;
+-- 拾得した時刻（任意。'HH:MM'。1件ごとの貼り紙・テナントへのメールに「14:30ごろ」と出す。2026-12-23 追加。マイグレーション add_lost_items_found_time）
+alter table lost_items add column if not exists found_time text;

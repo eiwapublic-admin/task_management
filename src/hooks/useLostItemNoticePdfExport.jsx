@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import LostItemNoticeSheet, { NOTICE_ROWS_PER_PAGE } from '../components/LostItemNoticeSheet'
+import LostItemNoticeSheet from '../components/LostItemNoticeSheet'
+import LostItemPosterSheet from '../components/LostItemPosterSheet'
 import AttachmentPreview from '../components/AttachmentPreview'
 import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
@@ -8,41 +9,36 @@ import { getReportPdfPreviewUrl } from '../lib/reports'
 import { createPrintablePdf } from '../lib/printablePdf'
 import { todayJst } from '../lib/lostItems'
 
-// 落とし物・忘れ物の掲示PDF（A4縦。2026-12-23）。作り方は修理伝票（useEquipmentSlipPdfExport）と同じ:
+const POSTER_OFFICE = '備後町コイズミビル　管理事務所'
+
+// 落とし物・忘れ物の PDF（A4縦1枚。2026-12-23）。作り方は修理伝票（useEquipmentSlipPdfExport）と同じ:
 // 画面外の様式シートを html2canvas で撮り、アプリ内プレビューで開く。
-// rows は拾得日付の古い順に並べて渡す（Excel の掲示と同じ順）。
+//   downloadList({ rows, footer }) … 一覧の掲示（rows は新しい順・1ページに収まる件数に絞って渡す）
+//   downloadPoster(item)           … 1件ごとの貼り紙「忘れ物のお知らせ」
 export default function useLostItemNoticePdfExport() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(null)
-  const [pages, setPages] = useState(null)
-  const sheetsRef = useRef(null)
+  const [sheet, setSheet] = useState(null) // { kind: 'list' | 'poster', ... }
+  const sheetRef = useRef(null)
 
-  async function download({ rows, footer, showReturned }) {
+  async function render(sheetData, filename) {
     setBusy(true)
     setError('')
     try {
-      const asOf = todayJst()
-      const chunks = []
-      for (let i = 0; i < rows.length; i += NOTICE_ROWS_PER_PAGE) chunks.push(rows.slice(i, i + NOTICE_ROWS_PER_PAGE))
-      if (chunks.length === 0) chunks.push([])
-      setPages({ chunks, asOf, footer, showReturned })
+      setSheet(sheetData)
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      if (!sheetsRef.current) throw new Error('シートの準備に失敗しました')
+      if (!sheetRef.current) throw new Error('シートの準備に失敗しました')
 
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
 
       document.body.classList.add('pdf-capture-mode')
       try {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const sheets = sheetsRef.current.querySelectorAll('.lost-notice-sheet')
+        const target = sheetRef.current.firstElementChild
         const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
-        for (const [i, sheet] of [...sheets].entries()) {
-          const canvas = await html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff' })
-          if (i > 0) pdf.addPage()
-          pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST')
-        }
-        const filename = `拾得物の掲示_${asOf.replaceAll('-', '')}.pdf`
+        const canvas = await html2canvas(target, { scale: 3, backgroundColor: '#ffffff' })
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST')
         const pdfBlob = pdf.output('blob')
         const previewUrl = await getReportPdfPreviewUrl(pdf.printBlob(), filename, 'lost-items')
         setPreview({ filename, url: previewUrl, blob: pdfBlob })
@@ -53,24 +49,29 @@ export default function useLostItemNoticePdfExport() {
       setError(`PDFの作成に失敗しました（${err instanceof Error ? err.message : String(err)}）`)
     } finally {
       setBusy(false)
-      setPages(null)
+      setSheet(null)
     }
   }
 
-  const sheetsPortal = pages
+  function downloadList({ rows, footer }) {
+    const asOf = todayJst()
+    return render({ kind: 'list', rows, footer, asOf }, `拾得物の掲示_${asOf.replaceAll('-', '')}.pdf`)
+  }
+
+  function downloadPoster(item) {
+    const issuedOn = todayJst()
+    const name = (item.item || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20)
+    return render({ kind: 'poster', item, issuedOn }, `忘れ物のお知らせ_${name}_${item.found_on.replaceAll('-', '')}.pdf`)
+  }
+
+  const sheetsPortal = sheet
     ? createPortal(
-        <div ref={sheetsRef}>
-          {pages.chunks.map((chunk, i) => (
-            <LostItemNoticeSheet
-              key={i}
-              rows={chunk}
-              asOf={pages.asOf}
-              footer={pages.footer}
-              showReturned={pages.showReturned}
-              page={i + 1}
-              pageCount={pages.chunks.length}
-            />
-          ))}
+        <div ref={sheetRef}>
+          {sheet.kind === 'list' ? (
+            <LostItemNoticeSheet rows={sheet.rows} asOf={sheet.asOf} footer={sheet.footer} />
+          ) : (
+            <LostItemPosterSheet item={sheet.item} issuedOn={sheet.issuedOn} office={POSTER_OFFICE} />
+          )}
         </div>,
         document.body,
       )
@@ -87,5 +88,5 @@ export default function useLostItemNoticePdfExport() {
 
   const busyOverlay = <PdfBusyOverlay show={busy} />
 
-  return { busy, error, download, sheetsPortal, previewModal, busyOverlay }
+  return { busy, error, downloadList, downloadPoster, sheetsPortal, previewModal, busyOverlay }
 }

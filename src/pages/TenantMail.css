@@ -106,3 +106,9 @@
 .tenant-mail-gas-facts dt { font-weight: 700; }
 .tenant-mail-gas-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 div.bilmen-undecided > p { margin: 0; }
+
+/* 落とし物・忘れ物の画面から来たときの案内（2026-12-23） */
+.tenant-mail-lost-info {
+  color: var(--text-strong);
+  background: var(--color-brand-soft);
+}

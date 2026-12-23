@@ -11,9 +11,10 @@ import { json, verifyRequestAuth, canWrite } from './http.js'
 import { getAdminClient } from './supabase-admin.js'
 
 const COLUMNS =
-  'id, found_on, item, place, note, status, closed_on, closed_note, created_by, updated_by, created_at, updated_at'
+  'id, found_on, found_time, item, place, note, status, closed_on, closed_note, created_by, updated_by, created_at, updated_at'
 const STATUSES = new Set(['kept', 'returned', 'disposed'])
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(:00)?$/
 const FOOTER_KEY = 'lost_items_notice_footer'
 // 掲示の下部（右下）に出す連絡先の既定値。担当者名などは画面の「掲示の設定」で足してもらう
 const DEFAULT_FOOTER = '備後町コイズミビル管理事務所\n有限会社栄和\n電話　06-6251-9881'
@@ -48,6 +49,12 @@ function buildRow(payload, { partial = false } = {}) {
   if (!partial || has('found_on')) {
     if (!isValidDate(payload?.found_on)) return { error: '拾得日付を正しく入れてください' }
     row.found_on = payload.found_on
+  }
+  if (!partial || has('found_time')) {
+    // 拾得した時刻（任意。'HH:MM'）。貼り紙・メールに「14:30ごろ」と出す
+    const t = typeof payload?.found_time === 'string' ? payload.found_time.trim() : ''
+    if (t && !TIME_RE.test(t)) return { error: '拾得した時刻を正しく入れてください' }
+    row.found_time = t ? t.slice(0, 5) : null
   }
   if (!partial || has('item')) {
     const item = trimOrNull(payload?.item, 200)
