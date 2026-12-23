@@ -1701,3 +1701,9 @@
   color: var(--text-muted);
   text-align: center;
 }
+
+/* スタッフ別の上部のボタンの字は「出勤簿」印刷ボタンと同じ大きさ（PC・iPad。2026-12-24 依頼元の要望） */
+@media (min-width: 641px) {
+  .works-cal-nav .btn-plain,
+  .works-cal-tools .btn-plain { font-size: var(--fs-md); }
+}
