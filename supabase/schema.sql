@@ -1561,3 +1561,31 @@ insert into tenant_mail_templates (kind, name, subject, body, include_others, so
 select 'bilmen', 'ビルメンテナンスのご案内（連絡票添付）', s.subject, s.body, true, 0
 from bilmen_mail_settings s
 where s.id = 'default' and not exists (select 1 from tenant_mail_templates where kind = 'bilmen');
+
+-- ============================================================
+-- 落とし物・忘れ物（拾得物）の管理（2026-12-23〜。マイグレーション add_lost_items）
+-- 従来 Excel「落とし物・拾得物一覧」で管理し、掲示用の一覧（未返却の拾得物）を印刷していた。
+-- status: kept=保管中 / returned=返却済 / disposed=処分・引渡し済（警察へ届けた等）。
+-- closed_on は返却・処分した日。掲示の下部に出す連絡先は settings の lost_items_notice_footer。
+-- ============================================================
+create table if not exists lost_items (
+  id          uuid primary key default gen_random_uuid(),
+  found_on    date not null,                  -- 拾得日付
+  item        text not null,                  -- 拾得物
+  place       text,                           -- 拾得した場所
+  note        text,                           -- 特記事項（掲示にも出す）
+  status      text not null default 'kept' check (status in ('kept', 'returned', 'disposed')),
+  closed_on   date,                           -- 返却日・処分日
+  closed_note text,                           -- 返却先・処分の内容など（社内用。掲示には出さない）
+  created_by  text,
+  updated_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists lost_items_found_on_idx on lost_items (found_on desc);
+drop trigger if exists lost_items_set_updated_at on lost_items;
+create trigger lost_items_set_updated_at before update on lost_items
+  for each row execute function set_updated_at();
+alter table lost_items enable row level security;
+revoke all on lost_items from anon, authenticated;
+grant select, insert, update, delete on lost_items to service_role;

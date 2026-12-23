@@ -1,0 +1,55 @@
+/* 落とし物・忘れ物の管理画面（2026-12-23〜）。リマインダー（Reminders.css）と同じ表の骨格 */
+
+.lost-search {
+  width: 14em;
+  max-width: 100%;
+}
+
+.lost-row { cursor: pointer; }
+.lost-row:hover { background: var(--bg-subtle); }
+.lost-row.is-closed { color: var(--text-faint); }
+
+.lost-date-cell,
+.lost-status-cell {
+  white-space: nowrap;
+}
+
+.lost-item-cell { font-weight: 600; }
+.lost-row.is-closed .lost-item-cell { font-weight: 400; }
+
+.lost-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.lost-status {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.lost-status.is-kept {
+  color: var(--due-soon);
+  background: color-mix(in srgb, var(--due-soon) 12%, transparent);
+}
+
+.lost-status.is-returned,
+.lost-status.is-disposed {
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+}
+
+.lost-closed-on {
+  margin-left: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.lost-check-field {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+}

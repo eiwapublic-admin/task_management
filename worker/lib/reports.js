@@ -929,6 +929,7 @@ const VALID_PDF_KINDS = new Set([
   'tenant-list', // テナント一覧表・緊急連絡先一覧表（2026-10-29）
   'meter-gas', // 検針のガス・水道お渡し票（2026-11-10）
   'parking-history', // 違反車両のテナント別履歴表（2026-12-09）
+  'lost-items', // 落とし物・忘れ物の掲示（2026-12-23）
 ])
 
 function pdfPreviewKey(userId, kind) {
