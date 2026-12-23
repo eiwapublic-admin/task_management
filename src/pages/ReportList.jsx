@@ -46,6 +46,9 @@ import './Dashboard.css'
 // いないことがあるため、ここでも明示的に import しておく（Inspections.jsxと同じ対応）。
 import '../components/KanbanBoard.css'
 
+// eWorks（勤怠管理）の本番URL（wrangler.works.jsonc の Worker「eworks」）
+const EWORKS_URL = 'https://eworks.eiwa-public.workers.dev'
+
 // 作業記録は件数で打ち切らず全件出す（2026-08-07。従来は3件までで「ほか N 件」と
 // 省略していたが、枠の高さを伸縮させて全部見えるようにしてほしいとの要望による）。
 // リスト型・カレンダー型とも、行／マス目の高さは中身に合わせて伸びる。
@@ -871,7 +874,21 @@ export default function ReportList() {
             </>
           }
           actions={
-            !searching && (
+            <>
+              {/* eWorks（勤怠管理、別アプリ）を新しいタブで開く（2026-12-23、依頼）。
+                  色は eWorks のテーマカラー（src/works/works.css の --works-accent #6b4fb3）。
+                  出勤・退勤の打刻のついでに開けるよう、検索中も出す */}
+              <a
+                className="reports-eworks-btn"
+                href={EWORKS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="eWorks（勤怠管理）を新しいタブで開く"
+              >
+                <span className="reports-eworks-btn-long">eWorksを開く</span>
+                <span className="reports-eworks-btn-short" aria-hidden="true">eWorks</span>
+              </a>
+            {!searching && (
               <>
                 {/* 自主検査表のPDF出力（2026-08-29、自主検査表画面から移設）。
                     月単位の帳票なので表示形式（リスト／カレンダー）に関わらず出す */}
@@ -902,7 +919,8 @@ export default function ReportList() {
                   </button>
                 )}
               </>
-            )
+            )}
+            </>
           }
         >
           {searchOpen && (
