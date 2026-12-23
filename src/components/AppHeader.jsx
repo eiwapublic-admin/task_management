@@ -10,7 +10,6 @@ import {
   IconCar,
   IconClipboard,
   IconDroplet,
-  IconFolder,
   IconGauge,
   IconKanban,
   IconRecycle,
@@ -82,6 +81,8 @@ const FEATURE_TITLES = [
 // この並びから外してハンバーガーの共通メニュー（第3領域）へ移した（項目数は7のまま。
 // docs/bilmen-plan.md 5-0・13-11）。ビルメンは owner も閲覧できるので staffOnly にしない
 // 2026-10-27: デザインを「アイコン＋文字」（6案から案C）に変更。アイコンはダッシュボードのタイルと同じもの
+// 2026-12-23: 雛形ファイルをこの並びから外し（依頼。入口はダッシュボードの「その他機能」と機能検索）、
+// 最後（古紙回収の右）に機能検索（FeatureSearch）を置いた
 const NAV_ITEMS = [
   { path: '/', label: 'タスク', Icon: IconKanban, exact: true, staffOnly: true },
   { path: '/reports', label: '日報', Icon: IconClipboard, exact: true },
@@ -92,7 +93,6 @@ const NAV_ITEMS = [
   { path: '/meter', label: '検針', Icon: IconGauge, staffOnly: true },
   { path: '/waste', label: '廃棄物', Icon: IconScale },
   { path: '/paper', label: '古紙回収', Icon: IconRecycle },
-  { path: '/documents', label: '雛形ファイル', Icon: IconFolder, staffOnly: true },
 ]
 
 function isNavItemActive(item, pathname) {
@@ -368,6 +368,8 @@ export default function AppHeader({
               <span>{item.label}</span>
             </button>
           ))}
+          {/* 機能検索（2026-12-23）。業務メニューの最後、古紙回収の右（依頼） */}
+          <FeatureSearch isLimited={isOwner} variant="nav" />
         </nav>
         <div className="app-header-right">
           {/* 最終取得はユーザー名の左側に置く（2026-08-13。以前はユーザー名とメニューの
@@ -377,9 +379,9 @@ export default function AppHeader({
             <span className="app-header-lastfetch">{formatDateTime(lastFetchAt)} 取得</span>
           )}
           {user?.display_name && <span className="app-header-user">{user.display_name} さん</span>}
-          {/* 機能検索（2026-12-23）: 虫眼鏡で開き、機能名を打つと絞り込む（FeatureSearch.jsx・lib/featureIndex.js）。
-              全画面（ダッシュボードを含む）・全幅で出す。ハンバーガーのすぐ左 */}
-          <FeatureSearch isLimited={isOwner} />
+          {/* 機能検索（2026-12-23）: 業務メニューを隠す幅（1099px 以下）だけ、ハンバーガーのすぐ左に虫眼鏡を出す
+              （PC 幅は業務メニューの最後の「検索」。Ctrl+K はこちらが受け持つ） */}
+          <FeatureSearch isLimited={isOwner} variant="icon" shortcut />
           <div className="app-menu" ref={menuRef}>
             <button
               type="button"

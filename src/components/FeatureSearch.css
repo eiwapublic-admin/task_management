@@ -27,6 +27,12 @@
   .app-search-toggle:hover { background: transparent; border-color: transparent; }
 }
 
+/* 業務メニュー（.app-header-nav）が見えている幅では、そちらの最後の「検索」を使うので隠す
+   （Dashboard.css の .app-header-nav を隠す閾値 1099px と揃える） */
+@media (min-width: 1100px) {
+  .app-search-toggle { display: none; }
+}
+
 /* 結果の数が変わっても高さが跳ねないよう、ダイアログの高さは固定気味にする */
 .feature-search {
   height: min(640px, 100%);
