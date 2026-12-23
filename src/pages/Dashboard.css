@@ -2970,3 +2970,32 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   font-size: var(--fs-2xs);
   color: var(--text-muted);
 }
+
+/* 日報の「eWorksを開く」ボタン（2026-12-23、依頼）。eWorks のテーマカラー
+   （src/works/works.css の --works-accent #6b4fb3 / --works-accent-deep #553d94）の塗り。
+   別アプリへのリンクなので <a> で、高さは他のボタンと同じ --icon-btn。
+   スマートフォン幅では文字を「eWorks」に縮める */
+.reports-eworks-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--icon-btn);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  background: #6b4fb3;
+  color: #ffffff;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background var(--transition);
+}
+.reports-eworks-btn:hover,
+.reports-eworks-btn:focus-visible { background: #553d94; color: #ffffff; }
+.reports-eworks-btn-short { display: none; }
+@media (max-width: 768px) {
+  .reports-eworks-btn { padding: 0 var(--space-3); }
+  .reports-eworks-btn-long { display: none; }
+  .reports-eworks-btn-short { display: inline; }
+}
