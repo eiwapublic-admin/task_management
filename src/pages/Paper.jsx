@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AppHeader from '../components/AppHeader'
+import useNavStateAction from '../lib/useNavStateAction'
 import FeatureHeader from '../components/FeatureHeader'
 import { IconChevronLeft, IconChevronRight } from '../components/Icons'
 import { getCurrentUser, isLimitedRole } from '../lib/auth'
@@ -33,6 +34,10 @@ export default function Paper() {
 
   // 'input'＝入力 | 'year'＝年度集計 | 'history'＝過去推移（2026-11-24〜。廃棄物の画面と同じ構成）
   const [viewMode, setViewMode] = useState('input')
+  // 機能検索（lib/featureIndex.js）から「年度集計」などのタブを指定して開く
+  useNavStateAction('featureTab', (tab) => {
+    if (['input', 'year', 'history'].includes(tab)) setViewMode(tab)
+  })
   const [fiscalYear, setFiscalYear] = useState(currentFiscalYear())
   const [records, setRecords] = useState([])
   // 前年度の記録（年度集計タブの前年同月・年間合計の比較用。2026-11-24〜）

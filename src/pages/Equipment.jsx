@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AppHeader from '../components/AppHeader'
+import useNavStateAction from '../lib/useNavStateAction'
 import FeatureHeader from '../components/FeatureHeader'
 import EquipmentInForm from '../components/EquipmentInForm'
 import EquipmentOutForm from '../components/EquipmentOutForm'
@@ -73,6 +74,14 @@ export default function Equipment() {
   // 開いた場合はその備品のid、ヘッダの「出庫」「入庫」ボタンから開いた場合は空欄（2026-08-18）
   const [presetItemId, setPresetItemId] = useState('')
   const [editing, setEditing] = useState(null) // 編集対象の入出庫レコード
+  // 機能検索（lib/featureIndex.js）の「備品を出庫」「備品を入庫」から来たらフォームを開く（備品の読み込み後）
+  useNavStateAction(
+    'equipmentMode',
+    (kind) => {
+      if ((kind === 'out' && canRegisterOut) || (kind === 'in' && canFullWrite)) openTransactionForm(kind)
+    },
+    !loading,
+  )
 
   const load = useCallback(async () => {
     setLoading(true)

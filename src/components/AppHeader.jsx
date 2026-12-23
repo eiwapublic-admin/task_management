@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import AboutModal from './AboutModal'
 import SecureShareListModal from './SecureShareListModal'
+import FeatureSearch from './FeatureSearch'
 import { markSkipLaunchPortal } from '../lib/launch'
 import {
   IconBox,
@@ -376,6 +377,9 @@ export default function AppHeader({
             <span className="app-header-lastfetch">{formatDateTime(lastFetchAt)} 取得</span>
           )}
           {user?.display_name && <span className="app-header-user">{user.display_name} さん</span>}
+          {/* 機能検索（2026-12-23）: 虫眼鏡で開き、機能名を打つと絞り込む（FeatureSearch.jsx・lib/featureIndex.js）。
+              全画面（ダッシュボードを含む）・全幅で出す。ハンバーガーのすぐ左 */}
+          <FeatureSearch isLimited={isOwner} />
           <div className="app-menu" ref={menuRef}>
             <button
               type="button"

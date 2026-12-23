@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
+import useNavStateAction from '../lib/useNavStateAction'
 import FeatureHeader from '../components/FeatureHeader'
 import LostItemForm from '../components/LostItemForm'
 import useBodyScrollLock from '../lib/useBodyScrollLock'
@@ -97,6 +98,8 @@ export default function LostItems() {
   const [justCreated, setJustCreated] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const navigate = useNavigate()
+  // 機能検索（lib/featureIndex.js）の「落とし物を登録」から来たら新規登録を開く
+  useNavStateAction('openNew', () => setEditing('new'))
   const pdf = useLostItemNoticePdfExport()
 
   const load = useCallback(async () => {
