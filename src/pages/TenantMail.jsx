@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import FeatureHeader from '../components/FeatureHeader'
 import ConfirmDeleteButton from '../components/ConfirmDeleteButton'
@@ -29,6 +29,7 @@ import './Dashboard.css'
 import './Bilmen.css'
 import './TenantMail.css'
 import MailtoIcon from '../components/MailtoIcon'
+import { fillLostItemMail, isLostItemTemplate } from '../lib/lostItems'
 
 // メール送付管理（旧「テナントへのメール」。2026-11-16 改名。雛型からの一斉メール。2026-10-29〜）。
 // 2026-11-16〜 ガス検針票の送付メール（検針 Phase 4）も雛型の1つとして出す（GAS_TEMPLATE_ID）。
@@ -55,6 +56,9 @@ const floorLabel = (f) => (f ? (f === 'B' ? 'B1F' : `${f}F`) : '')
 
 export default function TenantMail() {
   const [searchParams, setSearchParams] = useSearchParams()
+  // 落とし物・忘れ物の画面の「テナントへメール」から来たとき（2026-12-23）: その落とし物の内容を
+  // 落とし物の雛型（名前に「落とし物」「忘れ物」を含む）の本文に差し込む
+  const lostItem = useLocation().state?.lostItem || null
   const tab = TABS.some((t) => t.key === searchParams.get('tab')) ? searchParams.get('tab') : 'compose'
 
   const [templates, setTemplates] = useState([])
@@ -130,7 +134,7 @@ export default function TenantMail() {
         ) : tab === 'recipients' ? (
           <RecipientsTab settings={settings} setSettings={setSettings} recipients={recipients} setRecipients={setRecipients} />
         ) : (
-          <ComposeTab templates={templates} settings={settings} recipients={recipients} gasMail={gasMail} />
+          <ComposeTab templates={templates} settings={settings} recipients={recipients} gasMail={gasMail} lostItem={lostItem} />
         )}
       </div>
     </div>
@@ -138,9 +142,12 @@ export default function TenantMail() {
 }
 
 // ---- メール作成 ----
-function ComposeTab({ templates, settings, recipients, gasMail }) {
+function ComposeTab({ templates, settings, recipients, gasMail, lostItem }) {
   const generalTemplates = templates.filter((t) => t.kind !== 'bilmen')
-  const [templateId, setTemplateId] = useState(generalTemplates[0]?.id || templates[0]?.id || (gasMail ? GAS_TEMPLATE_ID : ''))
+  const lostTemplate = lostItem ? templates.find(isLostItemTemplate) : null
+  const [templateId, setTemplateId] = useState(
+    lostTemplate?.id || generalTemplates[0]?.id || templates[0]?.id || (gasMail ? GAS_TEMPLATE_ID : '')
+  )
   const isGas = templateId === GAS_TEMPLATE_ID
   const template = templates.find((t) => t.id === templateId) || null
   const isBilmen = template?.kind === 'bilmen'
@@ -148,10 +155,15 @@ function ComposeTab({ templates, settings, recipients, gasMail }) {
   // 件名・本文は雛型を展開したものを初期値にし、送る前にこの画面で書き足せるようにする
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
+  const fillLost = lostItem && isLostItemTemplate(template)
   useEffect(() => {
-    setSubject(template ? expandTenantMailVariables(template.subject) : '')
-    setBody(template ? expandTenantMailVariables(template.body) : '')
-  }, [template])
+    const expand = (text) => {
+      const t = expandTenantMailVariables(text)
+      return fillLost ? fillLostItemMail(t, lostItem) : t
+    }
+    setSubject(template ? expand(template.subject) : '')
+    setBody(template ? expand(template.body) : '')
+  }, [template, fillLost, lostItem])
 
   const [draftStep, setDraftStep] = useState('idle') // idle → draft → done
   const [draftResult, setDraftResult] = useState(null)
@@ -226,6 +238,14 @@ function ComposeTab({ templates, settings, recipients, gasMail }) {
         )}
       </div>
       <hr className="tenant-mail-divider" />
+      {lostItem && (
+        <p className={`dashboard-banner ${fillLost ? 'tenant-mail-lost-info' : 'dashboard-error'}`} role="status">
+          {fillLost
+            ? `落とし物「${lostItem.item}」の日時・拾得物・拾得場所を本文に入れました。`
+            : '落とし物のお知らせ用の雛型（名前に「落とし物」か「忘れ物」を含むもの）を選ぶと、日時・拾得物・拾得場所が本文に入ります。'}{' '}
+          <Link to="/lost-items">落とし物・忘れ物へ戻る</Link>
+        </p>
+      )}
 
       {isGas ? (
         <div className="bilmen-undecided">

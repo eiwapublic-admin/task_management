@@ -53,3 +53,42 @@
   gap: var(--space-2);
   font-size: var(--fs-sm);
 }
+
+.lost-info {
+  color: var(--text-strong);
+  background: var(--color-brand-soft);
+}
+
+/* 登録済みの項目のモーダル下部: 貼り紙・テナントへのメール（2026-12-23） */
+.lost-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.lost-form-actions-label {
+  margin-right: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.lost-new {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--due-overdue);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.lost-time {
+  margin-left: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}

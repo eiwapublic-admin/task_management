@@ -1,0 +1,73 @@
+/* 拾得物1件ごとの貼り紙（A4縦。2026-12-23）。見本（事務文書風・明朝）に寄せる。
+   PDF化のあいだだけ画面外に描画して html2canvas で撮る。色は hex・寸法は mm だけ。
+   Safari のプレビュー印刷のずれ（約 8mm 上）に備え、上下の余白は 20mm 以上とる。 */
+
+.lost-poster-sheet {
+  display: none;
+}
+
+body.pdf-capture-mode .lost-poster-sheet {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  z-index: -1;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  padding: 25mm 25mm 25mm;
+  background: #fff;
+  color: #000;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'BIZ UDPMincho', 'MS PMincho', serif;
+  font-size: 5mm;
+  line-height: 1.7;
+}
+
+.lost-poster-sheet * {
+  box-sizing: border-box;
+}
+
+.lost-poster-sheet p {
+  margin: 0;
+}
+
+.lost-poster-date { text-align: right; }
+.lost-poster-to { margin-top: 6mm !important; }
+
+.lost-poster-title {
+  margin: 12mm 0 14mm;
+  text-align: center;
+  font-size: 9mm;
+  font-weight: 400;
+  letter-spacing: 0.5mm;
+}
+
+.lost-poster-ki {
+  margin: 12mm 0 6mm !important;
+  text-align: center;
+}
+
+.lost-poster-facts {
+  display: grid;
+  grid-template-columns: 32mm 1fr;
+  row-gap: 4mm;
+  margin: 0 0 4mm 10mm;
+}
+
+.lost-poster-facts dt {
+  margin: 0;
+  white-space: pre;
+}
+
+.lost-poster-facts dd {
+  margin: 0;
+}
+
+.lost-poster-end { text-align: right; }
+
+.lost-poster-office {
+  margin-top: auto !important;
+  text-align: right;
+}

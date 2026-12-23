@@ -1,29 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import FeatureHeader from '../components/FeatureHeader'
 import LostItemForm from '../components/LostItemForm'
 import useBodyScrollLock from '../lib/useBodyScrollLock'
 import useLostItemNoticePdfExport from '../hooks/useLostItemNoticePdfExport'
-import { fetchLostItems, saveLostItemNoticeFooter, statusLabel } from '../lib/lostItems'
+import { NOTICE_MAX_ROWS } from '../components/LostItemNoticeSheet'
+import { fetchLostItems, saveLostItemNoticeFooter, statusLabel, isRecentlyFound } from '../lib/lostItems'
 import { formatDateWithWeekday } from '../lib/format'
 import './Dashboard.css'
 import './LostItems.css'
 
 // 落とし物・忘れ物（拾得物）の管理画面（2026-12-23〜）。従来の Excel「落とし物・拾得物一覧」の置き換え。
-// 一覧（保管中／すべて・検索）、登録・修正・返却の記録、掲示用 PDF（A4縦。保管中のものを載せる）。
+// 一覧（保管中／すべて・検索）、登録・修正・返却の記録、掲示用 PDF（一覧・A4縦1枚）。
+// 2026-12-23〜 1件ごとの貼り紙 PDF とテナントへのメール（メール送付管理の雛型に差し込み）も登録の流れで作れる。
 
 const FILTERS = [
   { key: 'kept', label: '保管中' },
   { key: 'all', label: 'すべて' },
 ]
 
-// 掲示PDFの作成モーダル。下部の連絡先は settings に保存して次回も使う
-function NoticeModal({ footer: initialFooter, keptCount, closedCount, onClose, onCreate, onFooterSaved }) {
+// 掲示PDF（一覧）の作成モーダル。下部の連絡先は settings に保存して次回も使う。
+// 2026-12-23 依頼: 返却済も含めて新しい順に、1ページ（NOTICE_MAX_ROWS 件）に収まる分だけ載せる
+function NoticeModal({ footer: initialFooter, total, onClose, onCreate, onFooterSaved }) {
   useBodyScrollLock()
   const [footer, setFooter] = useState(initialFooter || '')
-  const [showReturned, setShowReturned] = useState(false)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
+  const shown = Math.min(total, NOTICE_MAX_ROWS)
 
   async function handleCreate() {
     setError('')
@@ -34,7 +38,7 @@ function NoticeModal({ footer: initialFooter, keptCount, closedCount, onClose, o
         saved = await saveLostItemNoticeFooter(footer)
         onFooterSaved(saved)
       }
-      onCreate({ footer: saved, showReturned })
+      onCreate({ footer: saved })
     } catch (err) {
       setError(err.message)
       setWorking(false)
@@ -57,12 +61,10 @@ function NoticeModal({ footer: initialFooter, keptCount, closedCount, onClose, o
             </p>
           )}
           <p className="ui-note">
-            保管中の {keptCount} 件を拾得日付の古い順に載せます（A4縦、14件で1ページ）。
+            返却済も含めて拾得日付の新しい順に {shown} 件を載せます（A4縦1枚）。
+            {total > shown && `古い ${total - shown} 件は載りません。`}
+            拾得から1週間以内のものは行の先頭に「NEW」が付きます。
           </p>
-          <label className="lost-check-field">
-            <input type="checkbox" checked={showReturned} onChange={(e) => setShowReturned(e.target.checked)} />
-            返却済・処分済の {closedCount} 件も載せる（「返却済」の列に日付を出す）
-          </label>
           <label className="ui-field">
             <span>右下の連絡先（担当者・電話など。次回も使います）</span>
             <textarea className="ui-textarea" rows={4} value={footer} onChange={(e) => setFooter(e.target.value)} />
@@ -92,7 +94,9 @@ export default function LostItems() {
   const [filter, setFilter] = useState('kept')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null) // null | 'new' | item
+  const [justCreated, setJustCreated] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
+  const navigate = useNavigate()
   const pdf = useLostItemNoticePdfExport()
 
   const load = useCallback(async () => {
@@ -123,18 +127,34 @@ export default function LostItems() {
     })
   }, [items, filter, query])
 
-  function handleCreatePdf({ footer: f, showReturned }) {
+  function handleCreatePdf({ footer: f }) {
     setNoticeOpen(false)
     const rows = items
-      .filter((i) => showReturned || i.status === 'kept')
       .slice()
-      .sort((a, b) => (a.found_on < b.found_on ? -1 : a.found_on > b.found_on ? 1 : 0))
-    pdf.download({ rows, footer: f, showReturned })
+      .sort((a, b) => (a.found_on > b.found_on ? -1 : a.found_on < b.found_on ? 1 : (b.created_at || '').localeCompare(a.created_at || '')))
+      .slice(0, NOTICE_MAX_ROWS)
+    pdf.downloadList({ rows, footer: f })
   }
 
-  function handleSaved() {
-    setEditing(null)
+  // 新規登録の直後は閉じずに、その項目の画面（貼り紙・メールのボタン付き）へ切り替える
+  function handleSaved(saved, { created } = {}) {
+    if (created && saved) {
+      setEditing(saved)
+      setJustCreated(true)
+    } else {
+      closeEditing()
+    }
     load()
+  }
+
+  function closeEditing() {
+    setEditing(null)
+    setJustCreated(false)
+  }
+
+  // テナントへのメール: メール送付管理の作成画面へ、この落とし物の内容を持って移る（雛型の本文に差し込む）
+  function handleMail(item) {
+    navigate('/tenant-mail', { state: { lostItem: item } })
   }
 
   return (
@@ -212,7 +232,11 @@ export default function LostItems() {
                     className={`lost-row${i.status === 'kept' ? '' : ' is-closed'}`}
                     onClick={() => setEditing(i)}
                   >
-                    <td className="lost-date-cell">{formatDateWithWeekday(i.found_on)}</td>
+                    <td className="lost-date-cell">
+                      {isRecentlyFound(i) && <span className="lost-new">NEW</span>}
+                      {formatDateWithWeekday(i.found_on)}
+                      {i.found_time && <span className="lost-time">{i.found_time.slice(0, 5)}</span>}
+                    </td>
                     <td className="lost-item-cell">{i.item}</td>
                     <td className="lost-place-cell">
                       {i.place}
@@ -234,16 +258,19 @@ export default function LostItems() {
         <LostItemForm
           key={editing === 'new' ? 'new' : editing.id}
           existing={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
+          justCreated={justCreated}
+          onClose={closeEditing}
           onSaved={handleSaved}
-          onDeleted={handleSaved}
+          onDeleted={() => handleSaved(null)}
+          onPoster={(item) => pdf.downloadPoster(item)}
+          onMail={handleMail}
+          posterBusy={pdf.busy}
         />
       )}
       {noticeOpen && (
         <NoticeModal
           footer={footer}
-          keptCount={keptCount}
-          closedCount={items.length - keptCount}
+          total={items.length}
           onClose={() => setNoticeOpen(false)}
           onCreate={handleCreatePdf}
           onFooterSaved={setFooter}
