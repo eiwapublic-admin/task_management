@@ -5,7 +5,7 @@
 //   POST /api/works/actuals        { shift_id, overtime_minutes?, holiday_minutes? } … 残業・休日時間（分）を手で直す（管理者。null で自動計算に戻す。2026-12-08）
 //   note は管理者の代理入力理由（2026-11-25）。打刻の記録の備考に「代理入力（理由）」として残す
 // 管理者は誰の分でも、入力方法が self の本人は自分の分だけ入力できる。入力は打刻の記録（works_punches）にも残す。
-// 日報（タスク管理）を保存すると、日報の担当名（works_staff.report_name）のスタッフのその日の勤務に時刻を写す（syncFromReport）。
+// 日報（タスク管理）を保存すると、日報の担当名（works_staff.report_name）のスタッフのその日の勤務に時刻を写し、交通費も勤務体系どおりに入れる（syncFromReport）。
 import { json } from '../http.js'
 import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
@@ -235,7 +235,9 @@ async function fillScheduledFares(supabase, shifts) {
 // 日報（タスク管理）の作業者・作業時間を、その担当のスタッフのその日の勤務に写す。
 //   午前・午後の担当が同じなら出勤・退勤とも、違えば午前の担当に出勤・午後の担当に退勤を入れる。
 //   入力方法が self / proxy のスタッフだけ（QR の人は打刻が正）。テレワークの日は写さない（本人が入力）。
-//   時刻は打刻と同じきまり（30 分単位に丸め、予定の範囲にそろえる。6-5）。失敗しても日報の保存は止めない
+//   時刻は打刻と同じきまり（30 分単位に丸め、予定の範囲にそろえる。6-5）。
+//   時刻が新しく入った・変わったときは、「予定通り」と同じくその日の交通費（未入力のときだけ）も勤務体系から入れる（2026-12-23）。
+//   時刻が変わらない保存では入れない（手で消した交通費を入れ直さないため）。失敗しても日報の保存は止めない
 export async function syncFromReport(report) {
   try {
     if (!report?.report_date) return
@@ -264,8 +266,9 @@ export async function syncFromReport(report) {
       if (!work.length) continue
       const first = work[0]
       const lastShift = work[work.length - 1]
+      let changed = false
       if (first.id === lastShift.id) {
-        await writeActual(
+        changed = await writeActual(
           supabase,
           first,
           {
@@ -275,9 +278,10 @@ export async function syncFromReport(report) {
           { method: 'report', note: '日報から' }
         )
       } else {
-        if (doStart) await writeActual(supabase, first, { start: adoptedTime('in', hm(report.work_start), first, unit) }, { method: 'report', note: '日報から' })
-        if (doEnd) await writeActual(supabase, lastShift, { end: adoptedTime('out', hm(report.work_end), lastShift, unit) }, { method: 'report', note: '日報から' })
+        if (doStart) changed = await writeActual(supabase, first, { start: adoptedTime('in', hm(report.work_start), first, unit) }, { method: 'report', note: '日報から' })
+        if (doEnd) changed = (await writeActual(supabase, lastShift, { end: adoptedTime('out', hm(report.work_end), lastShift, unit) }, { method: 'report', note: '日報から' })) || changed
       }
+      if (changed) await fillScheduledFares(supabase, [first])
     }
   } catch (err) {
     console.error('works 日報からの反映に失敗:', err)
