@@ -1,7 +1,8 @@
 /* 落とし物・忘れ物の掲示（A4縦。2026-12-23）。PDF化のあいだだけ画面外に描画して html2canvas で撮る。
    html2canvas は border-collapse の細線を太く描くので separate＋右・下の線で罫線を引く
    （検針お渡し票と同じ。プロジェクトスキル print-and-pdf-download）。
-   Safari のプレビュー印刷のずれ（約 8mm 上）に備え、上下の余白は 14mm 以上とる。 */
+   Safari のプレビュー印刷のずれ（約 8mm 上）を直すためプリント用は 8mm 下へずらすので、下の余白は 28mm とる
+   （右下の連絡先がプリンターの印刷できない余白で切れた。2026-12-23）。Mac のフォントは字幅が広いので日付の列に余裕を持たせる。 */
 
 .lost-notice-sheet {
   display: none;
@@ -18,7 +19,7 @@ body.pdf-capture-mode .lost-notice-sheet {
   width: 210mm;
   height: 297mm;
   overflow: hidden;
-  padding: 16mm 16mm 16mm;
+  padding: 16mm 18mm 28mm;
   background: #fff;
   color: #000;
   font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'BIZ UDPGothic', Meiryo, system-ui, sans-serif;
@@ -31,20 +32,20 @@ body.pdf-capture-mode .lost-notice-sheet {
 .lost-notice-asof {
   margin: 0;
   text-align: right;
-  font-size: 4mm;
+  font-size: 3.6mm;
 }
 
 .lost-notice-title {
   margin: 3mm 0 5mm;
   text-align: center;
-  font-size: 8mm;
+  font-size: 7mm;
   font-weight: 700;
   letter-spacing: 1mm;
 }
 
 .lost-notice-lead {
   margin: 0 0 2mm;
-  font-size: 5.2mm;
+  font-size: 4.4mm;
   line-height: 1.5;
 }
 
@@ -56,13 +57,13 @@ body.pdf-capture-mode .lost-notice-sheet {
   table-layout: fixed;
   border-top: 0.4mm solid #000;
   border-left: 0.4mm solid #000;
-  font-size: 4.3mm;
+  font-size: 3.6mm;
 }
 
 .lost-notice-table th,
 .lost-notice-table td {
-  height: 11.3mm;
-  padding: 1mm 2mm;
+  height: 10.5mm;
+  padding: 1mm 1.5mm;
   border-right: 0.4mm solid #000;
   border-bottom: 0.4mm solid #000;
   vertical-align: middle;
@@ -71,17 +72,17 @@ body.pdf-capture-mode .lost-notice-sheet {
 }
 
 .lost-notice-table th {
-  height: 9mm;
+  height: 8.5mm;
   background: #e8e8e8;
   font-weight: 700;
   text-align: center;
   white-space: nowrap;
 }
 
-.lost-notice-table .col-mark { width: 12mm; padding: 0; text-align: center; }
-.lost-notice-table .col-date { width: 38mm; text-align: center; white-space: nowrap; }
+.lost-notice-table .col-mark { width: 11mm; padding: 0; text-align: center; }
+.lost-notice-table .col-date { width: 37mm; text-align: center; white-space: nowrap; }
 .lost-notice-table .col-item { width: 40mm; }
-.lost-notice-table .col-returned { width: 34mm; text-align: center; white-space: nowrap; }
+.lost-notice-table .col-returned { width: 37mm; text-align: center; white-space: nowrap; }
 
 /* 拾得から1週間以内の行の先頭のマーク */
 .lost-notice-new {
@@ -90,7 +91,7 @@ body.pdf-capture-mode .lost-notice-sheet {
   border-radius: 1mm;
   background: #d32f2f;
   color: #fff;
-  font-size: 3mm;
+  font-size: 2.6mm;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -99,6 +100,6 @@ body.pdf-capture-mode .lost-notice-sheet {
   margin: auto 0 0;
   align-self: flex-end;
   white-space: pre-line;
-  font-size: 4.4mm;
+  font-size: 3.8mm;
   line-height: 1.6;
 }
