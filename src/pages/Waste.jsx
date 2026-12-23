@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AppHeader from '../components/AppHeader'
+import useNavStateAction from '../lib/useNavStateAction'
 import FeatureHeader from '../components/FeatureHeader'
 import WasteExcelImportModal from '../components/WasteExcelImportModal'
 import WastePhotoImportModal from '../components/WastePhotoImportModal'
@@ -41,6 +42,10 @@ export default function Waste() {
 
   // 'month'＝入力 | 'year'＝年度集計 | 'history'＝過去推移（2026-11-24〜 タブ名を「月別」から「入力」に、過去推移を追加）
   const [viewMode, setViewMode] = useState('month')
+  // 機能検索（lib/featureIndex.js）から「年度集計」などのタブを指定して開く
+  useNavStateAction('featureTab', (tab) => {
+    if (['month', 'year', 'history'].includes(tab)) setViewMode(tab)
+  })
   const [month, setMonth] = useState(defaultInputMonth)
   const [fiscalYear, setFiscalYear] = useState(currentFiscalYear())
   const [records, setRecords] = useState([])

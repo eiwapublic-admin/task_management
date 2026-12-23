@@ -1,0 +1,137 @@
+/* アプリ内の機能検索（2026-12-23。FeatureSearch.jsx）。
+   ヘッダーの虫眼鏡（ハンバーガーと同じ見た目の線画ボタン）と、上端から出す検索ダイアログ */
+.app-search-toggle {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-on-fill);
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.app-search-toggle:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+/* タッチ端末ではタップ後に hover が残るので、マウスのある端末だけ背景を付ける */
+@media (hover: none) {
+  .app-search-toggle:hover { background: transparent; border-color: transparent; }
+}
+
+/* 結果の数が変わっても高さが跳ねないよう、ダイアログの高さは固定気味にする */
+.feature-search {
+  height: min(640px, 100%);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.feature-search-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.feature-search-icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.feature-search-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h-lg);
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  /* iOS で入力時に画面が拡大されないよう 16px 以上 */
+  font-size: max(16px, var(--fs-lg));
+  color: var(--text-strong);
+}
+
+.feature-search-input::-webkit-search-cancel-button { display: none; }
+
+.feature-search-count {
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.feature-search-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+}
+
+.feature-search-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-left: 3px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-base);
+}
+
+.feature-search-item.is-active {
+  background: var(--color-brand-soft);
+  border-left-color: var(--color-brand);
+}
+
+.feature-search-item-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.feature-search-item-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.feature-search-item-group {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  padding: 0 var(--space-15);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.feature-search-item-where {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.feature-search-empty {
+  padding: var(--space-5) var(--space-4);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

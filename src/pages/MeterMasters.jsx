@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import AppHeader from '../components/AppHeader'
+import useNavStateAction from '../lib/useNavStateAction'
 import FeatureHeader from '../components/FeatureHeader'
 import MeterForm from '../components/MeterForm'
 import MeterTenantForm from '../components/MeterTenantForm'
@@ -38,6 +39,10 @@ function formatDate(iso) {
 // 出力を FileMaker と突き合わせる照合もここに置く（Phase 1）。社員だけが使う
 export default function MeterMasters() {
   const [tab, setTab] = useState('tenants')
+  // 機能検索（lib/featureIndex.js）からタブを指定して開く
+  useNavStateAction('featureTab', (key) => {
+    if (TABS.some((t) => t.key === key)) setTab(key)
+  })
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
