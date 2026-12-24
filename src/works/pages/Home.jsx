@@ -68,7 +68,7 @@ export default function Home({ user }) {
           const a = actual.find((x) => x.id === s.id)
           return (
             <p key={s.id} style={{ margin: '4px 0' }}>
-              <strong>{s.plan_start}〜{s.plan_end}</strong>　{s.telework ? <span className="works-tw-badge">テレワーク</span> : s.site ? s.site.name : ''}
+              <strong>{s.plan_start}〜{s.plan_end}</strong>　{s.site ? s.site.name : ''}
               {a?.actual_start && (
                 <span className="works-actual">
                   　記録 <span className={a.actual_start !== s.plan_start ? 'works-diff' : ''}>{a.actual_start}</span>〜
@@ -100,7 +100,7 @@ export default function Home({ user }) {
               {now?.shifts.map((s) => (
                 <div key={s.id}>
                   <div className="works-muted" style={{ marginBottom: 4 }}>
-                    予定 {s.plan_start}〜{s.plan_end}{s.telework ? '（テレワーク）' : s.site ? `　${s.site.name}` : ''}
+                    予定 {s.plan_start}〜{s.plan_end}{s.site ? `　${s.site.name}` : ''}
                   </div>
                   <ActualEditor shift={s} onSaved={loadToday} />
                 </div>

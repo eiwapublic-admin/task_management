@@ -88,7 +88,7 @@ async function writeActuals(supabase, changes) {
   }
 }
 
-const SHIFT_COLS = 'id, staff_id, work_date, site_id, plan_start, plan_end, actual_start, actual_end, telework'
+const SHIFT_COLS = 'id, staff_id, work_date, site_id, plan_start, plan_end, actual_start, actual_end'
 
 export async function handleActuals(req) {
   const { ctx, error } = await requireWorks(req)
@@ -262,8 +262,8 @@ export async function syncFromReport(report) {
         .eq('staff_id', st.id)
         .eq('work_date', report.report_date)
         .order('plan_start')
-      // テレワークは現場で判定（印だけの過去分も含む）。site は更新に混ぜないよう外す
-      const work = (shifts || []).filter((s) => !shiftIsTelework(s, s.site?.name)).map(({ site: _site, ...s }) => s)
+      // テレワークは現場の名称で判定。site は更新に混ぜないよう外す
+      const work = (shifts || []).filter((s) => !shiftIsTelework(s.site?.name)).map(({ site: _site, ...s }) => s)
       if (!work.length) continue
       const first = work[0]
       const lastShift = work[work.length - 1]

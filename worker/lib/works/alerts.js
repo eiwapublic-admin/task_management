@@ -178,7 +178,7 @@ export async function loadAlerts(supabase, { from, to, staffId = null, now = new
   const { data: settings } = await supabase.from('works_settings').select('alert_rules, alerts_from').eq('id', 1).maybeSingle()
   const byStaff = (q) => (staffId ? q.eq('staff_id', staffId) : q)
   const [shifts, punches, leaves, { data: staffRows }, { data: siteRows }, states] = await Promise.all([
-    selectAll(() => byStaff(supabase.from('works_shifts').select('id, staff_id, work_date, site_id, plan_start, plan_end, actual_start, actual_end, telework').gte('work_date', from).lte('work_date', to).order('id'))),
+    selectAll(() => byStaff(supabase.from('works_shifts').select('id, staff_id, work_date, site_id, plan_start, plan_end, actual_start, actual_end').gte('work_date', from).lte('work_date', to).order('id'))),
     selectAll(() => byStaff(supabase.from('works_punches').select('id, staff_id, work_date, kind, punched_at, received_at, method, site_id, shift_id, adopted, flags, distance_m, created_by').gte('work_date', from).lte('work_date', to).order('id'))),
     selectAll(() => byStaff(supabase.from('works_leaves').select('staff_id, leave_date, kind').gte('leave_date', from).lte('leave_date', to).order('id'))),
     supabase.from('works_staff').select('id, code, name, punch_method, user_id, status'),

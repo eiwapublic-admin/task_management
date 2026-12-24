@@ -129,7 +129,7 @@ export default function TransportMonth({ month, staff, data, onClose, onSaved })
                     {items.map((s) => (
                       <div key={s.id}>
                         {s.actual_start && s.actual_end ? `${s.actual_start}〜${s.actual_end}` : <span className="works-muted">{s.plan_start}〜{s.plan_end}</span>}
-                        {s.telework ? '　テレワーク' : s.site ? `　${s.site.name}` : ''}
+                        {s.site ? `　${s.site.name}` : ''}
                       </div>
                     ))}
                     {!items.length && holiday && <span className="works-muted">{holiday}</span>}

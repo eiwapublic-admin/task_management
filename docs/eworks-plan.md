@@ -728,7 +728,7 @@ Phase 1 の最初に「現場スタッフのホーム〜打刻完了」「カレ
 
 | 項目 | 内容 | ファイル |
 |---|---|---|
-| 指定 | **2026-12-25 から現場の選択肢で指定**（例: `990001 テレワーク`）。名称に「テレワーク」を含む現場の予定は、自動作成・手での追加・変更のときに `works_shifts.telework` を自動で true（それ以外は false）にする。それまでのパターンと予定の修正画面の「テレワーク」チェックは廃止（依頼元の要望。`works_shift_patterns.telework` は使わない列として残す。`works_shifts.telework` は過去の取込データの印も兼ねるので残す） | `worker/lib/works/plans.js`（`isTeleworkSiteName`） |
+| 指定 | **2026-12-25 から現場の選択肢だけで表す**（例: `990001 テレワーク`）。名称に「テレワーク」を含む現場の予定がテレワーク（`plans.js` の `shiftIsTelework`）。パターン・予定の「テレワーク」チェック欄、カレンダー・ホームの青い太字／バッジは廃止（依頼元の要望）。`works_shift_patterns.telework`・`works_shifts.telework` の列はもう読み書きしない（DB には残る） | `worker/lib/works/plans.js` |
 | 記録 | テレワークの日はホームの出勤・退勤ボタンが QR・位置情報なしの**自己申告**になる（打刻の方法 `self`、印「テレワーク（自己申告）」）。採用時刻の決め方は QR と同じ（6-5） | `worker/lib/works/punches.js`（`handlePunchSelf`）、`components/PunchFlow.jsx` |
 | 出勤簿 | 備考欄に「テレワーク」と出す（Phase 6 の出勤簿で実装） | — |
 

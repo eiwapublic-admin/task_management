@@ -298,7 +298,7 @@ function MonthGrid({ data, month, alerts = {}, days: fares = {}, leaves = {}, on
             {(byDate[d] || []).map((s) => (
               <span key={s.id} className={`works-cal-shift ${s.source === 'manual' ? 'is-manual' : ''} ${!s.actual_start ? 'is-no-actual' : s.holiday_day || s.holiday > 0 ? 'is-holiday-work' : ''}`}>
                 {s.plan_start.replace(/^0/, '')}<span className="works-cal-end">–{s.plan_end.replace(/^0/, '')}</span>
-                {s.telework ? <span className="works-cal-site works-tw-text">テレワーク</span> : s.site && <span className="works-cal-site">{s.site.name}</span>}
+                {s.site && <span className="works-cal-site">{s.site.name}</span>}
                 {recentlyChanged(s, today) && <span className="works-cal-changed">変更あり</span>}
                 {s.actual_start && (
                   <span className="works-cal-actual">
@@ -486,8 +486,7 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
             )}
           </div>
           <div>
-            {s.telework && !s.site && <span className="works-tw-badge" style={{ marginRight: 6 }}>テレワーク</span>}
-            {s.site ? `${s.site.code} ${s.site.name}` : !s.telework && <span className="works-muted">現場の指定なし</span>}
+            {s.site ? `${s.site.code} ${s.site.name}` : <span className="works-muted">現場の指定なし</span>}
           </div>
           {s.note && <div className="works-muted">{s.note}</div>}
           <div>
