@@ -353,7 +353,7 @@ export async function handlePunches(req) {
   const [{ data, error: e }, { data: sites }] = await Promise.all([
     supabase
       .from('works_punches')
-      .select('id, kind, punched_at, method, site_id, adopted, flags, lat, lng, accuracy_m, distance_m, note, created_by')
+      .select('id, kind, punched_at, method, shift_id, site_id, adopted, flags, lat, lng, accuracy_m, distance_m, note, created_by')
       .eq('staff_id', staffId)
       .eq('work_date', date)
       .order('punched_at'),
@@ -365,6 +365,7 @@ export async function handlePunches(req) {
     items: (data || []).map((p) => ({
       id: p.id,
       kind: p.kind,
+      shift_id: p.shift_id,
       time: jstParts(new Date(p.punched_at)).time,
       method: p.method,
       site: siteMap.get(p.site_id) || null,
