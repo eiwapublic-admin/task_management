@@ -392,3 +392,8 @@ button.meter-photo { cursor: zoom-in; }
 .tenant-mail-row { display: flex; align-items: center; gap: var(--space-2); }
 .tenant-mail-row > .ui-input { flex: 1; min-width: 0; }
 .tenant-mail-row > .icon-btn-mail:disabled { opacity: 0.45; cursor: default; }
+
+/* 検針一覧の「要確認だけ」の括弧書きはスマホ幅（480px以下）では省く（2026-12-24 依頼） */
+@media (max-width: 480px) {
+  .meter-check-detail { display: none; }
+}

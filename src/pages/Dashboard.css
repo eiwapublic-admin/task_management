@@ -2999,3 +2999,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   .reports-eworks-btn-long { display: none; }
   .reports-eworks-btn-short { display: inline; }
 }
+/* スマホ幅（480px以下）では eWorks ボタン自体を出さない（2026-12-24 依頼） */
+@media (max-width: 480px) {
+  .reports-eworks-btn { display: none; }
+}

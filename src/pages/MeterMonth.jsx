@@ -183,7 +183,7 @@ export default function MeterMonth() {
               </span>
               <label className="meter-check">
                 <input type="checkbox" checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />
-                要確認だけ（写真なし・未入力・未確認・前月比が大きく違う）
+                要確認だけ<span className="meter-check-detail">（写真なし・未入力・未確認・前月比が大きく違う）</span>
               </label>
             </div>
             <div className="ui-table-wrap meter-sticky-wrap">
