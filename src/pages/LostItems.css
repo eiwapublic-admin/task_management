@@ -19,7 +19,7 @@
 
 .lost-note {
   display: block;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-sm);
 }
 
@@ -71,8 +71,8 @@
 
 .lost-form-actions-label {
   margin-right: var(--space-1);
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
+  color: var(--text-strong);
+  font-size: var(--fs-md);
   font-weight: 700;
 }
 
@@ -89,6 +89,6 @@
 
 .lost-time {
   margin-left: var(--space-2);
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-sm);
 }

@@ -27,7 +27,7 @@
 
 .filter-bar-label {
   font-size: var(--fs-md);
-  color: var(--text-muted);
+  color: var(--text-strong);
   margin-right: var(--space-1);
 }
 
@@ -163,7 +163,7 @@
 }
 
 .kanban-column-count {
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-weight: 600;
   font-size: var(--fs-xs);
   background: var(--bg-surface);
@@ -253,7 +253,7 @@
 .task-card-task-id {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--fs-2xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   margin: calc(-1 * var(--space-1)) 0 var(--space-2);
   user-select: all;
 }
@@ -279,7 +279,7 @@
   align-items: center;
   gap: var(--space-2);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .task-card-assignee {
@@ -358,7 +358,7 @@
 
 .task-card-received {
   font-size: var(--fs-2xs);
-  color: var(--text-faint);
+  color: var(--text-strong);
   margin-top: var(--space-1);
 }
 
@@ -450,7 +450,7 @@
   font-size: var(--fs-2xl);
   line-height: 1;
   cursor: pointer;
-  color: var(--text-muted);
+  color: var(--text-strong);
   border-radius: var(--radius-sm);
 }
 
@@ -539,7 +539,7 @@
 }
 
 .task-detail-topitem-label {
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-base);
   white-space: nowrap;
 }
@@ -574,7 +574,7 @@
 }
 
 .task-detail-fields dt {
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .task-detail-fields dd {
@@ -594,7 +594,7 @@
 .task-detail-note {
   white-space: pre-wrap;
   line-height: 1.6;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-style: italic;
 }
 
@@ -746,7 +746,7 @@ select.task-detail-input.is-unassigned {
   border-radius: var(--radius-pill);
   background: var(--bg-subtle);
   border: 1px solid var(--border-strong);
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-sm);
   font-weight: 700;
   vertical-align: middle;
@@ -782,7 +782,7 @@ select.task-detail-input.is-unassigned {
 }
 
 .task-detail-attach-muted {
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .task-detail-attach-error {
@@ -811,7 +811,7 @@ select.task-detail-input.is-unassigned {
 }
 
 .task-detail-attachment-size {
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-base);
 }
 
@@ -878,9 +878,9 @@ select.task-detail-input.is-unassigned {
 }
 
 .task-form-label {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .task-form-field input,
@@ -1026,7 +1026,7 @@ select.task-detail-input.is-unassigned {
   .task-detail-fields dt {
     margin-top: var(--space-3);
     font-weight: 600;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-base);
   }
 
   .task-detail-fields dt:first-of-type {

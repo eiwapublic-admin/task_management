@@ -5,7 +5,7 @@ import FeatureHeader from '../components/FeatureHeader'
 import WasteExcelImportModal from '../components/WasteExcelImportModal'
 import WastePhotoImportModal from '../components/WastePhotoImportModal'
 import useWasteSheetPdfExport from '../hooks/useWasteSheetPdfExport'
-import { IconChevronLeft, IconChevronRight } from '../components/Icons'
+import { IconChevronLeft, IconChevronRight, IconTrash } from '../components/Icons'
 import { getCurrentUser, isLimitedRole } from '../lib/auth'
 import {
   WASTE_FLOORS,
@@ -290,11 +290,12 @@ export default function Waste() {
                 {!readOnly && records.length > 0 && (
                   <button
                     type="button"
-                    className="btn-plain waste-delete-month-btn"
+                    className="icon-btn-delete waste-delete-month-btn"
                     onClick={() => setDeleteMonthOpen(true)}
+                    aria-label="この月を削除"
                     title="この月の実測値をすべて削除する（別の月の表を取り込んだときのやり直し用）"
                   >
-                    この月を削除
+                    <IconTrash size={22} />
                   </button>
                 )}
               </>

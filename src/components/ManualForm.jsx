@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
-import { IconClip } from './Icons'
+import { IconClip, IconTrash } from './Icons'
 import useBodyScrollLock from '../lib/useBodyScrollLock'
 import {
   MANUAL_KINDS,
@@ -193,9 +193,23 @@ export default function ManualForm({ existing, defaultKind = 'response', manuals
                   <IconClip size={14} />
                   <span className="manuals-form-attachment-name">{a.filename}</span>
                   <span className="manuals-form-attachment-size">{formatFileSize(a.file_size)}</span>
-                  <button type="button" className="btn-plain" onClick={() => toggleRemoved(a.id)} disabled={saving}>
-                    {removedIds.has(a.id) ? '戻す' : '削除'}
-                  </button>
+                  {/* 2026-12-25 依頼「削除ボタンはゴミ箱アイコンに」。削除の印を付けた後は「戻す」（文字）で取り消す */}
+                  {removedIds.has(a.id) ? (
+                    <button type="button" className="btn-plain" onClick={() => toggleRemoved(a.id)} disabled={saving}>
+                      戻す
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="icon-btn-delete"
+                      onClick={() => toggleRemoved(a.id)}
+                      disabled={saving}
+                      aria-label={`${a.filename} を削除`}
+                      title="削除"
+                    >
+                      <IconTrash size={20} />
+                    </button>
+                  )}
                 </li>
               ))}
               {newFiles.map((f, i) => (

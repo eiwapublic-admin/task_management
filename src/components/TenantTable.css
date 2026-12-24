@@ -9,7 +9,7 @@
 .tenant-table td { overflow-wrap: anywhere; }
 .tenant-table .ui-badge + .ui-badge { margin-left: var(--space-1); }
 .tenant-name-cell { font-weight: 700; color: var(--text-strong); white-space: nowrap; }
-.tenant-note-cell { min-width: 120px; color: var(--text-muted); font-size: var(--fs-sm); }
+.tenant-note-cell { min-width: 120px; color: var(--text-strong); font-size: var(--fs-sm); }
 
 .tenant-row.is-clickable { cursor: pointer; }
 .tenant-row.is-clickable:hover td { background: var(--color-brand-softer); }

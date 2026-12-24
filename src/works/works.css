@@ -49,7 +49,8 @@
   padding: 10px 12px;
   border-radius: 8px;
   color: var(--text-base);
-  font-size: var(--fs-md);
+  /* 2026-12-25 依頼「メニューの文字を大きく」で 15px → 17px */
+  font-size: var(--fs-menu);
   text-decoration: none;
 }
 
@@ -62,7 +63,7 @@
 .works-side-foot {
   margin-top: auto;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-strong);
   padding: 0 4px;
 }
 
@@ -121,9 +122,10 @@
     border: 0;
     background: none;
     font: inherit;
-    font-size: 11px;
+    /* 2026-12-25 依頼「メニューの文字を大きく」で 11px → 13px */
+    font-size: var(--fs-sm);
     line-height: 1.2;
-    color: var(--text-muted);
+    color: var(--text-strong);
     text-decoration: none;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -172,7 +174,7 @@
   border-radius: 10px;
   background: none;
   font: inherit;
-  font-size: 16px;
+  font-size: var(--fs-menu);
   color: var(--text-strong);
   text-decoration: none;
   text-align: left;
@@ -186,7 +188,7 @@
 .works-more-sheet button {
   border-top: 1px solid var(--border);
   border-radius: 0 0 10px 10px;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .works-title {
@@ -477,7 +479,7 @@
 .works-cal-shift.is-no-actual { background: none; }
 /* 休日勤務の実績（予定勤務日以外の日の勤務、または休日時間あり）は薄いピンク（2026-12-09 依頼元の要望） */
 .works-cal-shift.is-holiday-work { background: #fde4ec; }
-.works-cal-site { display: block; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.works-cal-site { display: block; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; }
 .works-all table { font-size: var(--fs-xs); }
 .works-all th, .works-all td { padding: 4px; text-align: center; white-space: nowrap; }
 .works-all-manual { color: var(--works-accent-deep); font-weight: 700; }
@@ -548,7 +550,7 @@
   z-index: 2;
   background: var(--works-accent-deep);
   color: #fff;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
 }
 .works-content .ui-table thead th.is-holiday { color: #ffd0d0; }
 .works-content .ui-table thead th.is-sat { color: #cfe3ff; }
@@ -771,7 +773,7 @@
 .works-leave-big span {
   display: block;
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 .works-leave-big strong {
   font-size: 34px;
@@ -957,7 +959,7 @@
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 .works-actual-row .ui-input {
   width: 8.5em;
@@ -990,7 +992,7 @@
   display: block;
   font-size: var(--fs-xs);
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--text-strong);
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -1090,7 +1092,7 @@
   border-radius: 6px;
   background: var(--works-accent-soft);
   border-left: 4px solid var(--works-accent);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   font-weight: 700;
   color: var(--works-accent-deep);
   letter-spacing: 0.05em;
@@ -1257,7 +1259,7 @@
 .ui-table .works-vl { box-shadow: inset 1px 0 0 var(--border); }
 .ui-table .works-vr { box-shadow: inset -1px 0 0 var(--border); }
 .works-leave-taken { flex: 0 0 auto; }
-.works-leave-taken-total { font-weight: 400; color: var(--text-muted); }
+.works-leave-taken-total { font-weight: 400; color: var(--text-strong); }
 .works-leave-taken-scroll thead th { position: sticky; top: 0; z-index: 1; }
 .works-leave-taken-scroll {
   max-height: 420px;
@@ -1268,7 +1270,7 @@
   color: #b5473a;
   font-weight: 700;
 }
-.works-actual-reason > span { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.works-actual-reason > span { font-size: 12px; color: var(--text-strong); font-weight: 400; }
 .works-phone-only { display: none; }
 @media (max-width: 640px) {
   .works-pc-only { display: none; }
@@ -1315,7 +1317,7 @@
 .works-fare-off td { background: var(--surface-2, #f7f7f9); }
 .works-fare-sun { color: #c62828; }
 .works-fare-sat { color: #1f5fbf; }
-.works-fare-total { font-size: var(--fs-sm); color: var(--text-muted); }
+.works-fare-total { font-size: var(--fs-sm); color: var(--text-strong); }
 .works-fare-total strong { color: var(--text-strong); font-size: var(--fs-md, 1rem); }
 .works-cal-fare { display: block; color: #956900; font-size: 0.85em; }
 
@@ -1453,7 +1455,7 @@
 .works-pick input { width: 18px; height: 18px; }
 .works-perfect { color: #1e6b34; font-weight: 700; }
 .works-leave-month { color: #c0392b; font-weight: 700; }
-.works-sub-head { font-size: var(--fs-xs); font-weight: 400; }
+.works-sub-head { font-size: var(--fs-sm); font-weight: 400; }
 .ui-table .works-pick {
   position: sticky;
   left: 0;
@@ -1488,7 +1490,7 @@
   padding: 2px 0;
   border-bottom: 1px dotted var(--border-strong);
 }
-.works-month-totals-grid span { color: var(--text-muted); }
+.works-month-totals-grid span { color: var(--text-strong); }
 
 /* 勤務体系: 曜日の下の「休日勤務」（赤字）と交通費（2026-12-08） */
 .works-week-day { display: flex; flex-direction: column; gap: 4px; }
@@ -1498,7 +1500,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.works-week-fare { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-muted); }
+.works-week-fare { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-strong); }
 .works-week-fare .ui-input { text-align: right; }
 .works-holiday-note { color: #c0392b; }
 @media (max-width: 640px) {
@@ -1511,7 +1513,7 @@
 }
 
 /* 勤務一覧（2026-12-08 2 回目）: 横スクロールしない幅、⚠️、凡例 */
-.works-monthly-legend { text-align: right; font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: 2px; }
+.works-monthly-legend { text-align: right; font-size: var(--fs-xs); color: var(--text-strong); margin-bottom: 2px; }
 .works-monthly-compact th,
 .works-monthly-compact td { padding-left: 6px; padding-right: 6px; }
 .works-alert-mark {
@@ -1548,7 +1550,7 @@
 }
 .works-sched-head {
   background: var(--bg-subtle);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   font-weight: 700;
   min-height: 32px;
 }
@@ -1571,7 +1573,7 @@
   .works-sched-break-sep { display: none; }
   .works-sched-break .ui-input { width: 100%; padding: 4px; }
   .works-sched-grid > * { padding: 4px; }
-  .works-sched-head { font-size: var(--fs-xs); }
+  .works-sched-head { font-size: var(--fs-sm); }
 }
 
 /* スタッフ詳細は勤務体系の曜日別の表（休憩の時刻を含む）が収まるよう広めに（2026-12-10） */
@@ -1623,7 +1625,7 @@
   padding: 3px 0;
   border-bottom: 1px dotted var(--border-strong);
 }
-.works-sum-row > span { color: var(--text-muted); white-space: nowrap; }
+.works-sum-row > span { color: var(--text-strong); white-space: nowrap; }
 .works-sum-row > b { text-align: right; }
 .works-sum-row small { display: block; font-weight: 400; font-size: var(--fs-xs); }
 .works-icon-wrap { line-height: 0; }
@@ -1637,7 +1639,7 @@
 .works-content .works-monthly thead tr:first-child th { height: 30px; box-sizing: border-box; }
 .works-content .works-monthly thead tr.works-head-sub th {
   top: 30px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 400;
   padding-top: 2px;
   padding-bottom: 2px;
@@ -1696,7 +1698,7 @@
   margin-top: 1px;
   font-size: 10px;
   line-height: 1.2;
-  color: var(--text-muted);
+  color: var(--text-strong);
   text-align: center;
 }
 

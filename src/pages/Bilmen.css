@@ -171,7 +171,7 @@
 .bilmen-subgroup-head {
   background: var(--color-warn-surface);
   color: var(--color-warn-ink);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 700;
 }
 
@@ -198,9 +198,9 @@
 
 .bilmen-fieldset > legend {
   padding: 0 var(--space-1);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .bilmen-month-grid {
@@ -308,7 +308,7 @@ a.btn-plain.is-disabled {
 .bilmen-notify-recipients-title {
   margin: 0;
   padding: var(--space-2) var(--space-3) 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 700;
   color: var(--text-strong);
 }
@@ -338,7 +338,7 @@ a.btn-plain.is-disabled {
 .bilmen-notify-recipient-no {
   min-width: 2em;
   text-align: right;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-variant-numeric: tabular-nums;
 }
 .bilmen-notify-recipient-name {
@@ -355,7 +355,7 @@ a.btn-plain.is-disabled {
   flex-basis: 100%;
   padding-left: calc(2em + var(--space-2));
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   word-break: break-all;
 }
 
@@ -464,7 +464,7 @@ a.btn-plain.is-disabled {
 .bilmen-notify-sublink {
   align-self: center;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .bilmen-notify-method-note.is-muted {
@@ -728,9 +728,9 @@ a.btn-plain.is-disabled {
 }
 
 .bilmen-calendar-box-title {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .bilmen-calendar-box-state {
@@ -744,7 +744,7 @@ a.btn-plain.is-disabled {
 }
 
 .bilmen-calendar-box-at {
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-weight: 400;
 }
 
@@ -774,7 +774,7 @@ a.btn-plain.is-disabled {
 
 .bilmen-calendar-counts th {
   width: 7em;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-weight: 600;
 }
 

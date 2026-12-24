@@ -39,7 +39,7 @@
   gap: var(--space-1);
   justify-content: flex-end;
 }
-.secure-share-log { margin-top: var(--space-1); font-size: var(--fs-sm); color: var(--text-muted); }
+.secure-share-log { margin-top: var(--space-1); font-size: var(--fs-sm); color: var(--text-strong); }
 .secure-share-log summary { cursor: pointer; }
 .secure-share-log ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
 .secure-share-reissued {
@@ -63,7 +63,7 @@
   background: var(--bg-subtle);
   border-radius: var(--radius-control);
 }
-.secure-share-contact dt { color: var(--text-muted); }
+.secure-share-contact dt { color: var(--text-strong); }
 .secure-share-contact dd { margin: 0; overflow-wrap: anywhere; }
 .secure-share-send {
   display: flex;
@@ -93,7 +93,7 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--border-strong);
 }
-.secure-share-parts-title { color: var(--text-muted); }
+.secure-share-parts-title { color: var(--text-strong); }
 
 /* PDF のプレビュー画面（AttachmentPreview）の上に重ねるとき（2026-10-29〜。テナント一覧表・緊急連絡先一覧表） */
 .ui-overlay.is-over-preview { z-index: calc(var(--z-preview) + 5); }

@@ -13,7 +13,7 @@
   justify-content: flex-end;
   gap: var(--space-3);
   font-size: var(--fs-2xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .ycc-legend-item {
@@ -82,7 +82,7 @@
 .ycc-month-value,
 .ycc-month-label {
   font-size: var(--fs-2xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   white-space: nowrap;
 }
 
@@ -95,8 +95,8 @@
 }
 
 .ycc-annual-title {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
+  font-size: var(--fs-md);
+  color: var(--text-strong);
 }
 
 .ycc-annual-ratio {
@@ -120,7 +120,7 @@
 .ycc-annual-label {
   grid-area: label;
   font-size: var(--fs-2xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   white-space: nowrap;
 }
 
@@ -137,7 +137,7 @@
 .ycc-annual-sub {
   font-size: var(--fs-2xs);
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .ycc-annual-track {
@@ -210,7 +210,7 @@
 }
 .ycc-table tbody tr:nth-child(even) { background: var(--bg-app); }
 .ycc-table-strong { font-weight: 700; font-variant-numeric: tabular-nums; }
-.ycc-table-muted { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ycc-table-muted { color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .ycc-table .ycc-table-total td {
   font-weight: 700;
   background: var(--bg-muted);
@@ -271,7 +271,7 @@
 .ycc-history-label,
 .ycc-history-sub {
   font-size: var(--fs-2xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   white-space: nowrap;
 }
 .ycc-history-value { color: var(--text-strong); font-weight: 600; }

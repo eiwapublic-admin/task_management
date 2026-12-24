@@ -63,7 +63,7 @@
 .tenant-mail-template-summary { min-width: 0; }
 .tenant-mail-template-name { margin: 0; font-size: var(--fs-md); font-weight: 700; }
 .tenant-mail-template-subject { margin: 2px 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.tenant-mail-template-meta { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--text-muted); }
+.tenant-mail-template-meta { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--text-strong); }
 .tenant-mail-badge {
   display: inline-block;
   margin-right: var(--space-1);

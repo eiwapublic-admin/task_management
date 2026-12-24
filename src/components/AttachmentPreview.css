@@ -70,7 +70,7 @@
   min-width: 3.5em;
   text-align: center;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* PDFプレビューの「共有」「ダウンロード」「プリント」（2026-08-07に1つのボタンとして追加、
@@ -131,7 +131,7 @@
   background: transparent;
   font-size: var(--fs-2xl);
   line-height: 1;
-  color: var(--text-muted);
+  color: var(--text-strong);
   cursor: pointer;
   padding: var(--space-1) var(--space-2);
   flex-shrink: 0;

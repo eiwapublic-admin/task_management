@@ -111,11 +111,11 @@
   border-radius: var(--radius-control);
   background: transparent;
   font-family: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  /* 2026-12-25 依頼「メニューの文字を大きく」で 12px → 14px、薄さ（opacity 0.82）もやめて白で読ませる */
+  font-size: var(--fs-base);
+  font-weight: 700;
   line-height: 1.3;
   color: var(--text-on-dark);
-  opacity: 0.82;
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--transition), opacity var(--transition);
@@ -123,7 +123,7 @@
 
 .app-header-nav-icon { flex-shrink: 0; }
 
-.app-header-nav-btn:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.app-header-nav-btn:hover { background: rgba(255, 255, 255, 0.1); }
 
 /* 現在地: 白い薄地＋細い白枠（inset box-shadow なのでレイアウトに影響しない）＋太字 */
 .app-header-nav-btn.is-active {
@@ -259,7 +259,7 @@
 .usage-fields dt {
   width: 150px;
   flex-shrink: 0;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-md);
 }
 
@@ -288,7 +288,7 @@
   flex-direction: column;
   gap: var(--space-1);
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .usage-limit-input {
@@ -320,7 +320,7 @@
 
 .usage-jpy {
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-base);
 }
 
@@ -351,8 +351,8 @@
 }
 
 .usage-table thead th {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
+  font-size: var(--fs-base);
+  color: var(--text-strong);
   font-weight: 600;
 }
 
@@ -485,13 +485,14 @@
   align-items: center;
   justify-content: flex-start;
   width: 100%;
-  height: 36px;
+  /* 2026-12-25 依頼「メニューの文字を大きく」で 15px → 17px（高さも 36px → 40px） */
+  height: 40px;
   padding: 0 var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: var(--bg-surface);
   font-family: inherit;
-  font-size: var(--fs-md);
+  font-size: var(--fs-menu);
   color: var(--text-strong);
   text-align: left;
   cursor: pointer;
@@ -813,7 +814,7 @@
 
 .logs-day-toggle-icon {
   flex-shrink: 0;
-  color: var(--text-muted);
+  color: var(--text-strong);
   transition: transform var(--transition);
 }
 .logs-day-toggle-icon.is-open { transform: rotate(90deg); }
@@ -847,7 +848,7 @@
   flex-direction: column;
   gap: var(--space-1);
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .archive-filter select,
@@ -904,7 +905,7 @@
 .archive-task-id {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   white-space: nowrap;
   user-select: all;
 }
@@ -923,7 +924,7 @@
   border-radius: var(--radius-sm);
   background: var(--bg-subtle);
   border: 1px solid var(--border-strong);
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-2xs);
   font-weight: 700;
   vertical-align: middle;
@@ -1128,7 +1129,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .report-row-icon {
@@ -1195,7 +1196,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 .report-line-time {
   flex-shrink: 0;
   width: 44px;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1269,7 +1270,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .reports-search-input {
@@ -1294,7 +1295,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   background: transparent;
   font-size: 18px;
   line-height: 1;
-  color: var(--text-muted);
+  color: var(--text-strong);
   cursor: pointer;
   padding: var(--space-1);
 }
@@ -1410,7 +1411,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 .report-calendar-closed-label {
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* 下段アイコン（違反車両・残留塩素）は担当者名と同じ行に並べる（2026-08-10） */
@@ -1463,7 +1464,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   padding: 2px 8px;
   font: inherit;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   background: transparent;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -1559,7 +1560,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 
 .report-field { display: flex; flex-direction: column; gap: 4px; }
 /* 2026-08-19: 詳細画面全般の読みやすさ向上のため fs-sm(13px) → fs-md(15px) に拡大 */
-.report-field > span { font-size: var(--fs-md); color: var(--text-muted); }
+.report-field > span { font-size: var(--fs-md); color: var(--text-strong); }
 
 .report-field select, .report-field input {
   padding: 7px 10px;
@@ -1747,7 +1748,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   flex-wrap: wrap;
   gap: 4px 8px;
   font-size: var(--fs-2xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2046,7 +2047,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 .parking-datetime-label {
   flex-shrink: 0;
   font-size: var(--fs-md);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 .parking-datetime-row input {
   min-width: 0;
@@ -2243,7 +2244,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   text-align: center;
   font-size: var(--fs-2xs);
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* ラベル幅はカードの何%、ではなくバー（.parking-ranking-track）側を固定幅にして
@@ -2314,14 +2315,14 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 
 .parking-month-toggle-icon {
   flex-shrink: 0;
-  color: var(--text-muted);
+  color: var(--text-strong);
   transition: transform var(--transition);
 }
 .parking-month-toggle-icon.is-open { transform: rotate(90deg); }
 
 /* カード内の日付（.parking-list-date）と同程度の大きさに揃える（2026-08-25） */
 .parking-month-label { font-size: var(--fs-xl); font-weight: 700; color: var(--text-strong); white-space: nowrap; }
-.parking-month-count { color: var(--text-muted); font-size: var(--fs-sm); }
+.parking-month-count { color: var(--text-strong); font-size: var(--fs-sm); }
 
 .parking-month-group .parking-list { margin-top: var(--space-3); }
 
@@ -2407,9 +2408,9 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 .inspection-ok { color: var(--color-brand); font-weight: 600; }
 .inspection-ng { color: var(--color-danger); font-weight: 700; }
 .inspection-empty { color: var(--text-muted); font-size: var(--fs-sm); }
-.inspection-closed-label { color: var(--text-muted); font-size: var(--fs-sm); font-weight: 600; }
+.inspection-closed-label { color: var(--text-strong); font-size: var(--fs-sm); font-weight: 600; }
 .inspection-issues { font-size: var(--fs-sm); color: var(--text-base); }
-.inspection-note { display: block; color: var(--text-muted); }
+.inspection-note { display: block; color: var(--text-strong); }
 .inspection-legend { margin-top: var(--space-3); }
 
 /* 入力モーダル */
@@ -2445,14 +2446,14 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 .inspection-status.is-closed strong { color: var(--text-muted); }
 
 .inspection-status strong { color: var(--text-strong); }
-.inspection-status span { font-size: var(--fs-sm); color: var(--text-muted); }
+.inspection-status span { font-size: var(--fs-sm); color: var(--text-strong); }
 
 .inspection-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }
 
 .inspection-group h4 {
   margin: 0 0 6px;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
+  font-size: var(--fs-md);
+  color: var(--text-strong);
   font-weight: 600;
 }
 
@@ -2502,7 +2503,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   align-items: center;
 }
 
-.inspection-periodic legend { font-size: var(--fs-sm); color: var(--text-muted); padding: 0 6px; }
+.inspection-periodic legend { font-size: var(--fs-md); color: var(--text-strong); padding: 0 6px; }
 .inspection-periodic label { display: flex; align-items: center; gap: 6px; font-size: var(--fs-base); }
 
 
@@ -2557,7 +2558,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 
 .chlorine-month-toggle-icon {
   flex-shrink: 0;
-  color: var(--text-muted);
+  color: var(--text-strong);
   transition: transform var(--transition);
 }
 .chlorine-month-toggle-icon.is-open { transform: rotate(90deg); }
@@ -2585,7 +2586,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   border-top: 1px solid var(--border);
 }
 
-.chlorine-row-date { flex-shrink: 0; font-size: var(--fs-base); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chlorine-row-date { flex-shrink: 0; font-size: var(--fs-base); color: var(--text-strong); font-variant-numeric: tabular-nums; }
 
 .chlorine-row-buildings { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
@@ -2688,7 +2689,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 /* BKB塩素注入レベルの編集モーダル（2026-11-24） */
 .chlorine-injection-add { margin-bottom: var(--space-2); }
 .chlorine-injection-table { width: 100%; border-collapse: collapse; }
-.chlorine-injection-table th { text-align: left; font-size: var(--fs-sm); color: var(--text-muted); font-weight: 400; padding: 0 4px 4px; }
+.chlorine-injection-table th { text-align: left; font-size: var(--fs-base); color: var(--text-strong); font-weight: 400; padding: 0 4px 4px; }
 .chlorine-injection-table td { padding: 3px 4px; vertical-align: middle; }
 .chlorine-injection-table td:last-child { width: 1%; }
 .chlorine-injection-level { max-width: 7em; text-align: right; }
@@ -2698,7 +2699,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 /* 測定施設。ドロップダウンではなく択一ボタンにする（2026-08-10。選択肢が2つだけなので
    タップで直接選べる方が早い） */
 .chlorine-building-field { display: flex; flex-direction: column; gap: 4px; }
-.chlorine-building-field > span { font-size: var(--fs-sm); color: var(--text-muted); }
+.chlorine-building-field > span { font-size: var(--fs-sm); color: var(--text-strong); }
 
 .chlorine-building-toggle { display: flex; gap: var(--space-2); }
 
@@ -2764,7 +2765,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-md);
   font-weight: 700;
   cursor: pointer;
@@ -2797,7 +2798,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 
 /* --- 測定写真（検査薬の色変化） --- */
 .chlorine-photos { display: flex; flex-direction: column; gap: 6px; }
-.chlorine-photos-label { font-size: var(--fs-sm); color: var(--text-muted); }
+.chlorine-photos-label { font-size: var(--fs-md); color: var(--text-strong); }
 
 /* 作業写真より小さめのタイルで十分（1回の測定で1〜2枚の想定） */
 .chlorine-photo-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -2842,7 +2843,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 
 .chlorine-photo-mobile-actions { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
 .chlorine-photo-mobile-icons { display: flex; gap: var(--space-2); }
-.chlorine-photo-mobile-date { font-size: var(--fs-2xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chlorine-photo-mobile-date { font-size: var(--fs-2xs); color: var(--text-strong); font-variant-numeric: tabular-nums; }
 
 /* ============================================================
    残留塩素等検査：Phone幅での入力効率化（2026-08-18）。
@@ -2923,7 +2924,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
 
 .usage-guide-table thead th {
   background: var(--bg-subtle);
-  color: var(--text-muted);
+  color: var(--text-strong);
   white-space: nowrap;
 }
 
@@ -2939,7 +2940,7 @@ button.report-row-icon:hover { filter: brightness(1.15); }
   display: block;
   margin-top: var(--space-1);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 .chlorine-required {
   margin-left: 2px;

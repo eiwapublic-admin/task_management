@@ -51,7 +51,7 @@
 
 .feature-search-icon {
   flex-shrink: 0;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .feature-search-input {
@@ -72,7 +72,7 @@
 .feature-search-count {
   padding: var(--space-1) var(--space-4);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -124,7 +124,7 @@
 
 .feature-search-item-group {
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   padding: 0 var(--space-15);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
@@ -133,7 +133,7 @@
 
 .feature-search-item-where {
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .feature-search-empty {
