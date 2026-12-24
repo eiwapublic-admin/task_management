@@ -1775,3 +1775,10 @@
   font-weight: 700;
   color: var(--text-strong);
 }
+/* 日の詳細のゴミ箱（2026-12-25 依頼「もう少し大きく」）: 保存ボタンと同じくらいの大きさ・枠つき */
+.icon-btn-delete.works-day-del {
+  width: 48px;
+  height: 48px;
+  border-color: var(--border-strong);
+  background: #fff;
+}
