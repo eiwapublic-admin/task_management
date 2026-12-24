@@ -232,6 +232,21 @@
   font-weight: 700;
 }
 
+/* 機能ヘッダ（各画面の上部）にあるボタンの文字の大きさは、左右どちらに置いたものも
+   検針画面の機能ボタン（上の .btn-plain＝--fs-md）に揃える（2026-12-24 依頼）。
+   表示切替のタブ（.ui-segmented-btn）・「本日」・eWorksを開く・自主検査などの
+   ダウンロード・検索ボタン・写真の取込（label.btn-primary.meter-file-btn）が
+   以前は 13〜14px だった。高さ・太さは各ボタンのまま変えない */
+.ui-feature-head :is(.btn-plain, .btn-primary, .btn-danger, .ui-segmented-btn, .icon-btn-download, .reports-eworks-btn) {
+  font-size: var(--fs-md);
+}
+/* 文字が大きくなった分、iPhone幅でタブが画面からはみ出す画面（検針マスタの6タブ）は
+   はみ出させずに2段に折り返す（それまでも末尾の「取込・照合」が切れていた） */
+.ui-feature-head .ui-segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 /* iPhone幅では文字ラベルを隠し、アイコンのみの正方形ボタンにして1行に収める
    （2026-08-10。日報のツールバーはボタンが4つ並ぶため）。ラベルは title 属性で
    引き続き参照できる。隠せるラベル（.btn-plain-label）を持つボタンだけを対象に
