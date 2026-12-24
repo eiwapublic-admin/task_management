@@ -480,13 +480,13 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
             </span>
             {editable && (
               <span className="works-plan-tools">
-                <button type="button" className="btn-plain" onClick={() => setEdit({ id: s.id, plan_start: s.plan_start, plan_end: s.plan_end, site_id: s.site_id || '', telework: !!s.telework, note: s.note || '' })}>変更</button>
+                <button type="button" className="btn-plain" onClick={() => setEdit({ id: s.id, plan_start: s.plan_start, plan_end: s.plan_end, site_id: s.site_id || '', note: s.note || '' })}>変更</button>
                 <button type="button" className="btn-plain" onClick={() => remove(s)}>削除</button>
               </span>
             )}
           </div>
           <div>
-            {s.telework && <span className="works-tw-badge" style={{ marginRight: 6 }}>テレワーク</span>}
+            {s.telework && !s.site && <span className="works-tw-badge" style={{ marginRight: 6 }}>テレワーク</span>}
             {s.site ? `${s.site.code} ${s.site.name}` : !s.telework && <span className="works-muted">現場の指定なし</span>}
           </div>
           {s.note && <div className="works-muted">{s.note}</div>}
@@ -527,7 +527,7 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
           ほかに無いので、予定が 1 件も無い日だけ「＋ 予定を追加」を残す */}
       {editable && !edit && shifts.length === 0 && (
         <div className="works-row-actions" style={{ marginBottom: 0 }}>
-          <button type="button" className="works-link-blue" onClick={() => setEdit({ plan_start: '09:00', plan_end: '17:00', site_id: '', telework: false, note: '' })}>
+          <button type="button" className="works-link-blue" onClick={() => setEdit({ plan_start: '09:00', plan_end: '17:00', site_id: '', note: '' })}>
             ＋ 予定を追加
           </button>
         </div>
@@ -546,7 +546,6 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
               {sites.map((s) => <option key={s.id} value={s.id}>{s.code} {s.name}</option>)}
             </select>
           </label>
-          <label><input type="checkbox" checked={!!edit.telework} onChange={(e) => setEdit({ ...edit, telework: e.target.checked })} /> テレワーク（記録は自己申告）</label>
           <label className="ui-field"><span>メモ（代勤・時間変更の理由など）</span><input className="ui-input" value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
           <ModalFoot>
             <div className="ui-modal-foot-end">

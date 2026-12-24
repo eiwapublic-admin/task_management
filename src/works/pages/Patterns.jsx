@@ -22,13 +22,13 @@ export default function Patterns() {
             <input type="checkbox" checked={showStopped} onChange={(e) => setShowStopped(e.target.checked)} /> 停止中も表示
           </label>
         </div>
-        <AddButton label="新しいパターン" onClick={() => setEdit({ name: '', start_time: '09:00', end_time: '17:00', telework: false, active: true })} />
+        <AddButton label="新しいパターン" onClick={() => setEdit({ name: '', start_time: '09:00', end_time: '17:00', active: true })} />
       </div>
       {error && <p className="works-error">{error}</p>}
       <div className="ui-table-wrap works-scroll" ref={fillRef}>
         <table className="ui-table works-clickable works-master-table">
           <thead>
-            <tr><th className="works-key">タイプ名</th><th>出勤予定</th><th>退勤予定</th><th>テレワーク</th><th>状態</th></tr>
+            <tr><th className="works-key">タイプ名</th><th>出勤予定</th><th>退勤予定</th><th>状態</th></tr>
           </thead>
           <tbody>
             {list.map((p) => (
@@ -36,7 +36,6 @@ export default function Patterns() {
                 <KeyCell name={p.name} />
                 <td>{hhmm(p.start_time)}</td>
                 <td>{hhmm(p.end_time)}</td>
-                <td>{p.telework ? <span className="works-tw-badge">テレワーク</span> : ''}</td>
                 <td>{p.active ? '使用中' : <span className="ui-badge">停止</span>}</td>
               </tr>
             ))}
@@ -72,7 +71,6 @@ function PatternForm({ value, onClose, onSaved }) {
         <label className="ui-field"><span>出勤予定時刻</span><input className="ui-input" type="time" value={v.start_time} onChange={set('start_time')} /></label>
         <label className="ui-field"><span>退勤予定時刻</span><input className="ui-input" type="time" value={v.end_time} onChange={set('end_time')} /></label>
       </div>
-      <label><input type="checkbox" checked={!!v.telework} onChange={set('telework')} /> テレワーク（記録は QR を使わない自己申告。出勤簿の備考に「テレワーク」と出ます）</label>
       <label><input type="checkbox" checked={v.active} onChange={set('active')} /> 使用中（外すと新しい予定には使いません）</label>
       {error && <div className="works-error">{error}</div>}
     </Modal>
