@@ -1782,3 +1782,5 @@
   border-color: var(--border-strong);
   background: #fff;
 }
+/* 日の詳細の「予定通り」（2026-12-25 見出しから「現場」の行の右へ） */
+.works-day-asplan { margin-left: auto; white-space: nowrap; }

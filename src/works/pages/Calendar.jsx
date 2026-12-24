@@ -453,13 +453,8 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
       title={title}
       onClose={onClose}
       headExtra={
-        !edit && (planAble || (editable && onLeave)) ? (
+        !edit && editable && onLeave ? (
           <>
-            {planAble && (
-              <button type="button" className="btn-primary works-btn-accent works-head-btn" disabled={busy} onClick={asPlanned} title="この日の出勤・退勤に予定の時刻を入れて保存します（交通費も勤務体系どおり）">
-                予定通り
-              </button>
-            )}
             {editable && onLeave && (
               <button type="button" className="btn-primary works-leave-btn" onClick={() => onLeave(date)}>
                 <span className="works-pc-only works-icon-wrap"><TabIcon name="coffee" size={18} /></span>
@@ -533,6 +528,12 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
           actualEditable={actualEditable}
           proxy={proxy}
           punches={punches}
+          planButton={planAble ? (
+            // 「予定通り」は 2026-12-25 依頼元の要望で見出しから「現場」の行の右へ
+            <button type="button" className="btn-primary works-btn-accent works-day-asplan" disabled={busy} onClick={asPlanned} title="この日の出勤・退勤に予定の時刻を入れて保存します（交通費も勤務体系どおり）">
+              予定通り
+            </button>
+          ) : null}
           onRemove={remove}
           setError={setError}
           msg={msg}
@@ -592,7 +593,7 @@ const initDraft = (s) => ({
   hol: toHoursText(s.holiday),
 })
 
-function DayBody({ date, shifts, fare, staffId, sites, editable, actualEditable, proxy, punches, onRemove, setError, msg, setMsg, onSaved }) {
+function DayBody({ date, shifts, fare, staffId, sites, editable, actualEditable, proxy, punches, planButton = null, onRemove, setError, msg, setMsg, onSaved }) {
   const [drafts, setDrafts] = useState(() => Object.fromEntries(shifts.map((s) => [s.id, initDraft(s)])))
   const [fee, setFee] = useState(fare?.transport_fee ?? '')
   const [fareNote, setFareNote] = useState(fare?.transport_note || '')
@@ -729,6 +730,7 @@ function DayBody({ date, shifts, fare, staffId, sites, editable, actualEditable,
                 ) : (
                   <span>{s.site ? `${s.site.code} ${s.site.name}` : '指定なし'}</span>
                 )}
+                {s.id === shifts[0].id && planButton}
               </div>
 
               {(editable || s.note) && (
