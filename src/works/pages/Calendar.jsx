@@ -162,7 +162,7 @@ export default function Calendar() {
         </div>
         {((isAdmin && current) || selfInput) && (
           <div className="works-row-actions works-cal-tools">
-            <button type="button" className="btn-plain" disabled={busy} onClick={fillMonth}>実績を予定通りに</button>
+            <button type="button" className="btn-primary works-btn-accent" disabled={busy} onClick={fillMonth}>実績を予定通りに</button>
             {isAdmin && current && data && (
               <button type="button" className="btn-plain" onClick={() => setFareOpen(true)}>交通費入力</button>
             )}
