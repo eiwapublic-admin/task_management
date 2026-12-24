@@ -677,8 +677,8 @@ function DayBody({ date, shifts, fare, staffId, sites, editable, actualEditable,
         return (
           <div key={s.id} className="ui-card works-day-card">
             {!single && editable && (
-              <button type="button" className="icon-btn-delete works-day-card-del" title="この予定を削除" aria-label="この予定を削除" onClick={() => onRemove(s)}>
-                <IconTrash />
+              <button type="button" className="icon-btn-delete works-day-del works-day-card-del" title="この予定を削除" aria-label="この予定を削除" onClick={() => onRemove(s)}>
+                <IconTrash size={28} />
               </button>
             )}
             <div className="works-day-grid">
@@ -809,8 +809,8 @@ function DayBody({ date, shifts, fare, staffId, sites, editable, actualEditable,
         <ModalFoot>
           {editable && single && (
             <div className="ui-modal-foot-start">
-              <button type="button" className="icon-btn-delete" title="この予定を削除" aria-label="この予定を削除" disabled={busy} onClick={() => onRemove(shifts[0])}>
-                <IconTrash />
+              <button type="button" className="icon-btn-delete works-day-del" title="この予定を削除" aria-label="この予定を削除" disabled={busy} onClick={() => onRemove(shifts[0])}>
+                <IconTrash size={28} />
               </button>
             </div>
           )}
