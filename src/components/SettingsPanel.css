@@ -148,7 +148,7 @@
 .admin-alert-devices {
   margin-left: auto;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 .admin-alert-actions {
   display: flex;

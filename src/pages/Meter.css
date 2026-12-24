@@ -134,7 +134,7 @@
 .meter-progress { font-size: var(--fs-sm); color: var(--text-base); }
 .meter-progress strong { font-size: var(--fs-md); color: var(--text-strong); }
 
-.meter-sub { font-size: var(--fs-xs); color: var(--text-muted); }
+.meter-sub { font-size: var(--fs-xs); color: var(--text-strong); }
 
 .meter-month-table td { vertical-align: middle; }
 /* 検針一覧の明細: テナント名・当月値・使用量を太字に（2026-10-26 依頼） */
@@ -162,7 +162,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--bg-muted);
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-xs);
   aspect-ratio: 3 / 4;
   width: 100%;
@@ -211,10 +211,10 @@ button.meter-photo { cursor: zoom-in; }
   gap: var(--space-3);
   margin: 0;
 }
-.meter-entry-figures dt { font-size: var(--fs-xs); color: var(--text-muted); }
+.meter-entry-figures dt { font-size: var(--fs-sm); color: var(--text-strong); }
 .meter-entry-figures dd { margin: 0; font-size: var(--fs-lg); font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 
-.meter-position { font-size: var(--fs-sm); color: var(--text-muted); }
+.meter-position { font-size: var(--fs-sm); color: var(--text-strong); }
 
 @media (max-width: 768px) {
   .meter-entry-body { grid-template-columns: 1fr; }
@@ -240,7 +240,7 @@ button.meter-photo { cursor: zoom-in; }
   padding: var(--space-1) 0;
   border-bottom: 1px solid var(--border);
 }
-.meter-queue-name { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meter-queue-name { color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meter-queue-list li.is-unassigned span:last-child { color: var(--color-warn-ink); font-weight: 600; }
 .meter-queue-list li.is-error span:last-child { color: var(--color-danger); font-weight: 600; }
 
@@ -345,13 +345,13 @@ button.meter-photo { cursor: zoom-in; }
 .meter-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .meter-history-item { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-2) var(--space-3); }
 .meter-history-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.meter-history-at { font-variant-numeric: tabular-nums; color: var(--text-muted); font-size: var(--fs-sm); }
-.meter-history-by { color: var(--text-muted); font-size: var(--fs-sm); }
+.meter-history-at { font-variant-numeric: tabular-nums; color: var(--text-strong); font-size: var(--fs-sm); }
+.meter-history-by { color: var(--text-strong); font-size: var(--fs-sm); }
 .meter-history-revert { margin-left: auto; }
 .meter-history-diff { list-style: none; margin: var(--space-1) 0 0; padding: 0; font-size: var(--fs-sm); }
 .meter-history-diff li { overflow-wrap: anywhere; }
-.meter-history-label { color: var(--text-muted); margin-right: var(--space-2); }
-.meter-history-from { text-decoration: line-through; color: var(--text-muted); }
+.meter-history-label { color: var(--text-strong); margin-right: var(--space-2); }
+.meter-history-from { text-decoration: line-through; color: var(--text-strong); }
 .meter-history-to { font-weight: 600; color: var(--text-strong); }
 .meter-form-history > summary { cursor: pointer; font-weight: 600; padding: var(--space-1) 0; }
 .meter-history-reason { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin-top: var(--space-1); font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -366,7 +366,7 @@ button.meter-photo { cursor: zoom-in; }
   gap: var(--space-2) var(--space-4);
   margin: 0 0 var(--space-3);
 }
-.meter-facts dt { font-size: var(--fs-xs); color: var(--text-muted); }
+.meter-facts dt { font-size: var(--fs-sm); color: var(--text-strong); }
 .meter-facts dd { margin: 0; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .meter-drop-active { outline: 3px dashed var(--color-brand); outline-offset: -6px; }
 .meter-aircon-unit td { background: var(--bg-muted); font-size: var(--fs-sm); }

@@ -48,7 +48,7 @@
 .contact-field-head > label {
   font-size: var(--fs-md);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* メールは「メール」1つの見出しの下にTO・CCの2行を置き、それぞれの入力欄の左に
@@ -64,7 +64,7 @@
   width: 2.4em;
   font-size: var(--fs-md);
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* flex アイテムの既定 min-width:auto は、中身（<input> なら既定の size=20 ぶん）より
@@ -84,5 +84,5 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }

@@ -36,12 +36,12 @@
 .login-subtitle {
   margin: 0 0 var(--space-4);
   text-align: center;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--fs-base);
 }
 
 .login-card label {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   color: var(--text-base);
   margin-top: var(--space-2);
 }
@@ -107,7 +107,7 @@
 }
 
 .login-notice {
-  color: var(--text-muted);
+  color: var(--text-strong);
   background: var(--bg-subtle);
   border-radius: var(--radius-control);
   font-size: var(--fs-sm);

@@ -24,7 +24,7 @@
 .doc-group-band-count {
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* カード一覧。PC幅では横に複数枚並べ、幅を十分に活用する（違反車両一覧と同じ考え方） */
@@ -93,7 +93,7 @@
 
 .doc-file-date {
   font-size: var(--fs-2xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
   white-space: nowrap;
 }
 

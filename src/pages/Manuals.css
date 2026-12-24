@@ -33,7 +33,7 @@
 .manuals-group-count {
   font-size: var(--fs-xs);
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .manuals-list {
@@ -68,7 +68,7 @@
   min-width: 2em;
   font-size: var(--fs-sm);
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -86,7 +86,7 @@
 .manuals-item-caret {
   flex: none;
   font-size: var(--fs-2xs);
-  color: var(--text-faint);
+  color: var(--text-strong);
   padding-top: 0.25em;
 }
 
@@ -96,9 +96,9 @@
 
 .manuals-field-label {
   margin: var(--space-2) 0 var(--space-05);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-base);
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .manuals-field-value {
@@ -160,9 +160,9 @@
 
 .manuals-related-picker-head {
   margin: var(--space-1) 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-base);
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .manuals-related-option {
@@ -223,7 +223,7 @@
   align-items: center;
   gap: 2px;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .manuals-attachments { margin-top: var(--space-2); }
@@ -254,7 +254,7 @@
 
 .manuals-attachment-link:disabled { opacity: 0.6; cursor: wait; }
 .manuals-attachment-name { text-decoration: underline; overflow-wrap: anywhere; }
-.manuals-attachment-size { flex: none; font-size: var(--fs-2xs); color: var(--text-muted); }
+.manuals-attachment-size { flex: none; font-size: var(--fs-2xs); color: var(--text-strong); }
 
 /* 修正画面の添付ファイル */
 .manuals-form-attachments {
@@ -281,5 +281,5 @@
 .manuals-form-attachment.is-removed .manuals-form-attachment-name,
 .manuals-form-attachment.is-removed .manuals-form-attachment-size { opacity: 0.5; text-decoration: line-through; }
 .manuals-form-attachment-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.manuals-form-attachment-size { flex: none; font-size: var(--fs-2xs); color: var(--text-muted); }
+.manuals-form-attachment-size { flex: none; font-size: var(--fs-2xs); color: var(--text-strong); }
 .manuals-form-attachment-add { align-self: flex-start; margin-top: var(--space-1); }

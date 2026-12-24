@@ -9,6 +9,7 @@ import { toHalfWidth } from '../../lib/halfWidthInput.js'
 import AddButton from '../components/AddButton.jsx'
 import TimeInput from '../../components/TimeInput.jsx'
 import { useFillHeight } from '../components/useFillHeight.js'
+import { IconTrash } from '../../components/Icons.jsx'
 
 const METHOD_LABEL = { qr: 'QR（現場の QR をかざす）', self: '本人が入力', proxy: '管理者が代理入力' }
 // 一覧での短い表記
@@ -390,7 +391,7 @@ function Schedules({ staff, patterns, sites, onDone }) {
             {s.valid_from} から{idx === 0 ? '（最新）' : ''}
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
               <button type="button" className="btn-primary works-btn-accent works-sched-edit" onClick={() => setEdit({ ...s, main_site_id: s.main_site_id || '' })}>変更</button>
-              <button type="button" className="btn-plain" onClick={() => remove(s.id)}>削除</button>
+              <button type="button" className="icon-btn-delete" onClick={() => remove(s.id)} aria-label="この勤務体系を削除" title="削除"><IconTrash size={22} /></button>
             </span>
           </div>
           <div className="works-muted">主な現場: {siteName(s.main_site_id) || 'なし'}</div>

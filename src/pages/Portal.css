@@ -152,14 +152,14 @@
 .portal-card-unit {
   font-size: var(--fs-md);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .portal-card-caption {
   margin-left: auto;
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 /* 機能ごとのアクセント。6枚を見分けられるようトークンから色相を散らす。
@@ -227,7 +227,7 @@
 
 .portal-link-icon {
   display: inline-flex;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .portal-link:hover .portal-link-icon {
