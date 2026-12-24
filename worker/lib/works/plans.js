@@ -130,6 +130,9 @@ const INSERT_CHUNK = 500
 
 // 名称に「テレワーク」を含む現場がテレワーク
 export const isTeleworkSiteName = (name) => String(name || '').includes('テレワーク')
+// 読むときの判定: 現場がテレワークなら印が無くてもテレワーク（2026-12-25 依頼元「テレワークは現場のみで表現」。
+//   印は過去の取込データ・チェック欄廃止前に付けた分のために残す）
+export const shiftIsTelework = (shift, siteName) => !!shift.telework || isTeleworkSiteName(siteName)
 
 async function teleworkSiteIds(supabase) {
   const { data, error } = await supabase.from('works_sites').select('id, name')
@@ -239,6 +242,7 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
       actual_start: actualStart,
       actual_end: actualEnd,
       site: site ? { code: site.code, name: site.name } : null,
+      telework: shiftIsTelework(s, site?.name),
       minutes: calc.minutes,
       break_minutes: calc.breakMinutes,
       warn_no_break: calc.warnNoBreak,
