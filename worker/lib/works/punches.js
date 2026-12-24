@@ -14,6 +14,7 @@ import { json } from '../http.js'
 import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { adoptedTime, distanceM, jstParts, shiftMinutes, todayJst, toMin } from './time.js'
+import { shiftIsTelework } from './plans.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -98,12 +99,13 @@ async function loadSettings(supabase) {
 async function dayShifts(supabase, staffId, date) {
   const { data, error } = await supabase
     .from('works_shifts')
-    .select('id, site_id, plan_start, plan_end, actual_start, actual_end, telework, source')
+    .select('id, site_id, plan_start, plan_end, actual_start, actual_end, telework, source, site:works_sites(name)')
     .eq('staff_id', staffId)
     .eq('work_date', date)
     .order('plan_start')
   if (error) throw error
-  return data || []
+  // テレワークは現場で判定（印だけの過去分も含む）
+  return (data || []).map(({ site, ...s }) => ({ ...s, telework: shiftIsTelework(s, site?.name) }))
 }
 
 // 打刻をどの勤務区間に結びつけるか。

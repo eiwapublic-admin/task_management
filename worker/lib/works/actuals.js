@@ -11,7 +11,7 @@ import { getAdminClient } from '../supabase-admin.js'
 import { requireWorks } from './auth.js'
 import { log } from './masters.js'
 import { adoptedTime, monthRange, todayJst } from './time.js'
-import { scheduledFees, scheduledMonthlyFees } from './plans.js'
+import { scheduledFees, scheduledMonthlyFees, shiftIsTelework } from './plans.js'
 import { applyMonthlyFares } from './days.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -258,11 +258,12 @@ export async function syncFromReport(report) {
       if (!doStart && !doEnd) continue
       const { data: shifts } = await supabase
         .from('works_shifts')
-        .select(SHIFT_COLS)
+        .select(`${SHIFT_COLS}, site:works_sites(name)`)
         .eq('staff_id', st.id)
         .eq('work_date', report.report_date)
         .order('plan_start')
-      const work = (shifts || []).filter((s) => !s.telework)
+      // テレワークは現場で判定（印だけの過去分も含む）。site は更新に混ぜないよう外す
+      const work = (shifts || []).filter((s) => !shiftIsTelework(s, s.site?.name)).map(({ site: _site, ...s }) => s)
       if (!work.length) continue
       const first = work[0]
       const lastShift = work[work.length - 1]
