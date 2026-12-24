@@ -1708,3 +1708,70 @@
   .works-sticky .btn-plain,
   .works-content .ui-segmented-btn { font-size: var(--fs-md); }
 }
+
+/* 日の詳細（2026-12-25 配置の変更）: 「予定」「実績」「現場」の見出しの右に入力欄を左揃えで並べる。
+   字は黒（注釈・入力欄の中の説明だけ灰色）、見出しは小さい字にしない */
+.works-day-card { position: relative; }
+.works-day-card-del { position: absolute; top: 8px; right: 8px; }
+.works-day-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 16px;
+  color: var(--text-strong);
+}
+.works-day-label {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+.works-day-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+  font-size: var(--fs-md);
+}
+.works-day-times {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.works-day-times .ui-input {
+  width: 5.2em;
+  font-size: 18px;
+  text-align: center;
+}
+.works-day-sub,
+.works-day-punch { color: var(--text-strong); white-space: nowrap; }
+.works-day-site { width: auto; max-width: 100%; }
+.works-day-note { flex: 1 1 14em; min-width: 0; }
+.works-day-empty { margin: 0; color: var(--text-strong); }
+.works-day-fare {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.works-day-fare-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.works-day-msg { color: var(--text-strong); }
+.works-day-card .works-extra,
+.works-day-card .works-extra-unit { color: var(--text-strong); }
+.works-day-card .works-extra-unit { font-size: var(--fs-sm); }
+@media (max-width: 520px) {
+  .works-day-grid { gap: 8px 10px; }
+}
+.ui-field.works-actual-reason > span {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text-strong);
+}
