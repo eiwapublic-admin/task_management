@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Modal, { ModalFoot } from '../components/Modal.jsx'
-import ActualEditor, { TimeHint } from '../components/ActualEditor.jsx'
+import { TimeHint } from '../components/ActualEditor.jsx'
+import { IconTrash } from '../../components/Icons.jsx'
 import { api, getUser, WEEKDAYS } from '../lib/api.js'
 import { addMonths, dow, hoursLabel, monthRange, todayJst } from '../../../worker/lib/works/time.js'
 import KeyCell from '../components/KeyCell.jsx'
@@ -382,22 +383,30 @@ function AllTable({ data, month, onPick }) {
   )
 }
 
+// 日の詳細（2026-12-25 依頼元の要望で配置を変更）
+//   「予定」「実績」「現場」の見出しの右に入力欄を並べ、その場で入力・変更できる（「変更」ボタンは廃止）。
+//   実績の欄の右に「打刻：hh:mm 〜 hh:mm」（打刻の記録の表は廃止）。
+//   保存はフッタの 1 つのボタンで、予定・実績・残業・休日・交通費の変わったものだけを保存する。削除はフッタ左のゴミ箱
 export function DayModal({ date, data, staff, staffId, sites, editable, actualEditable, canRequest = false, onLeave = null, onLeaveChanged = null, onPlanned = null, onClose, onSaved }) {
   const shifts = data.items.filter((s) => s.work_date === date)
   const [edit, setEdit] = useState(null)
   const [error, setError] = useState('')
+  const [msg, setMsg] = useState('')
   const [logVersion, setLogVersion] = useState(0)
   // 管理者がほかのスタッフの分を入れる＝代理入力（理由の欄を出す）
   const proxy = !!(editable && staff && staff.id !== getUser()?.staff?.id)
   const title = `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日（${WEEKDAYS[dow(date)]}）${staff ? ` ${staff.name}` : ''}`
+  const oneStaff = !!(staffId && staffId !== 'all')
+  const fare = oneStaff ? data.days?.[staffId]?.[date] : null
+  const punches = useDayPunches(oneStaff ? date : null, staffId, logVersion)
 
-  const save = async () => {
+  // 予定の無い日に予定を追加する（「＋ 予定を追加」）
+  const saveNew = async () => {
     setError('')
     try {
-      if (edit.id) await api('/api/works/shifts', { method: 'PATCH', body: edit })
-      else await api('/api/works/shifts', { method: 'POST', body: { ...edit, staff_id: staffId, work_date: date } })
+      await api('/api/works/shifts', { method: 'POST', body: { ...edit, staff_id: staffId, work_date: date } })
       onSaved()
-      onClose()
+      setEdit(null)
     } catch (e) {
       setError(e.message)
     }
@@ -408,6 +417,7 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
   const asPlanned = async () => {
     setBusy(true)
     setError('')
+    setMsg('')
     try {
       const r = await api('/api/works/actuals/plan', { method: 'POST', body: { shift_ids: shifts.map((s) => s.id) } })
       onPlanned?.(r)
@@ -420,8 +430,10 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
     }
   }
   const remove = async (s) => {
-    const msg = s.source === 'auto' ? 'この予定を削除します。\n勤務体系から自動で作った予定なので、「作り直す」と元に戻ります。よろしいですか？' : 'この予定を削除します。よろしいですか？'
-    if (!window.confirm(msg)) return
+    const m = s.source === 'auto' ? 'この予定を削除します。\n勤務体系から自動で作った予定なので、「作り直す」と元に戻ります。よろしいですか？' : 'この予定を削除します。よろしいですか？'
+    if (!window.confirm(m)) return
+    setError('')
+    setMsg('')
     try {
       await api(`/api/works/shifts?id=${s.id}`, { method: 'DELETE' })
       onSaved()
@@ -429,6 +441,12 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
       setError(e.message)
     }
   }
+  // 読み直した内容が変わったら入力欄を作り直す
+  const sig = JSON.stringify([
+    shifts.map((s) => [s.id, s.plan_start, s.plan_end, s.site_id, s.note, s.actual_start, s.actual_end, s.overtime, s.holiday, s.overtime_minutes, s.holiday_minutes]),
+    fare?.transport_fee ?? null,
+    fare?.transport_note ?? null,
+  ])
 
   return (
     <Modal
@@ -467,61 +485,10 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
           }}
         />
       )}
-      {staffId && staffId !== 'all' && !edit && (
+      {oneStaff && !edit && (
         <DayAlerts date={date} staffId={staffId} shifts={shifts} admin={editable} canRequest={canRequest} onChanged={onSaved} />
       )}
-      {shifts.length === 0 && !edit && <p className="works-muted" style={{ margin: 0 }}>予定はありません。</p>}
-      {!edit && shifts.map((s) => (
-        <div key={s.id} className="ui-card">
-          <div className="ui-card-title works-plan-line">
-            <span>
-              予定 {s.plan_start}〜{s.plan_end}
-              <span className="works-muted" style={{ fontWeight: 400 }}>　{hoursLabel(s.minutes)} 時間{s.break_minutes ? `（休憩 ${s.break_minutes} 分）` : ''}</span>
-            </span>
-            {editable && (
-              <span className="works-plan-tools">
-                <button type="button" className="btn-plain" onClick={() => setEdit({ id: s.id, plan_start: s.plan_start, plan_end: s.plan_end, site_id: s.site_id || '', note: s.note || '' })}>変更</button>
-                <button type="button" className="btn-plain" onClick={() => remove(s)}>削除</button>
-              </span>
-            )}
-          </div>
-          <div>
-            {s.site ? `${s.site.code} ${s.site.name}` : <span className="works-muted">現場の指定なし</span>}
-          </div>
-          {s.note && <div className="works-muted">{s.note}</div>}
-          <div>
-            {s.actual_start ? (
-              <span className="works-actual">
-                記録 <Diff value={s.actual_start} plan={s.plan_start} />〜{s.actual_end ? <Diff value={s.actual_end} plan={s.plan_end} /> : '（退勤なし）'}
-              </span>
-            ) : date <= todayJst() ? (
-              <span className="works-muted">出勤・退勤の記録はまだありません</span>
-            ) : null}
-          </div>
-          {actualEditable && (editable || date <= todayJst()) && (
-            <div className="works-actual-box">
-              <div className="works-muted" style={{ fontSize: 'var(--fs-xs)' }}>実績（出勤・退勤の時刻）{proxy ? '（代理入力）' : ''}</div>
-              <ActualEditor
-                key={`${s.id}-${s.actual_start}-${s.actual_end}`}
-                shift={s}
-                compact
-                hideAsPlanned
-                proxy={proxy}
-                onSaved={() => {
-                  onSaved()
-                  setLogVersion((v) => v + 1)
-                }}
-              />
-            </div>
-          )}
-          {editable && <ExtraHours key={`${s.id}-${s.overtime_minutes}-${s.holiday_minutes}-${s.actual_start}-${s.actual_end}`} shift={s} onSaved={onSaved} />}
-          {!editable && (s.overtime > 0 || s.holiday > 0) && (
-            <div className="works-muted">{s.overtime > 0 ? `残業 ${hoursLabel(s.overtime)} 時間　` : ''}{s.holiday > 0 ? `休日 ${hoursLabel(s.holiday)} 時間` : ''}</div>
-          )}
-          {s.warn_no_break && <div className="ui-note is-danger">6 時間を超える勤務で、休憩が 45 分未満です</div>}
-          <div className="works-muted" style={{ fontSize: 'var(--fs-xs)' }}>{s.source === 'manual' ? '手で追加・変更した予定' : '勤務体系から自動作成'}</div>
-        </div>
-      ))}
+      {shifts.length === 0 && !edit && <p className="works-day-empty">予定はありません。</p>}
       {/* 「＋ この日に予定を追加」は 2026-11-25 依頼元の要望で廃止。ただし予定の無い日（代勤など）に予定を入れる手段が
           ほかに無いので、予定が 1 件も無い日だけ「＋ 予定を追加」を残す */}
       {editable && !edit && shifts.length === 0 && (
@@ -549,15 +516,313 @@ export function DayModal({ date, data, staff, staffId, sites, editable, actualEd
           <ModalFoot>
             <div className="ui-modal-foot-end">
               <button type="button" className="btn-plain" onClick={() => setEdit(null)}>キャンセル</button>
-              <button type="button" className="btn-primary works-btn-accent" onClick={save}>保存</button>
+              <button type="button" className="btn-primary works-btn-accent" onClick={saveNew}>保存</button>
             </div>
           </ModalFoot>
         </>
       )}
-      {staffId && staffId !== 'all' && !edit && <DayFare key={`${date}-${data.days?.[staffId]?.[date]?.transport_fee ?? ''}-${data.days?.[staffId]?.[date]?.transport_note ?? ''}`} date={date} staffId={staffId} value={data.days?.[staffId]?.[date]} editable={editable} onSaved={onSaved} />}
-      {staffId && staffId !== 'all' && !edit && <PunchLog date={date} staffId={staffId} editable={editable} version={logVersion} />}
+      {!edit && (shifts.length > 0 || oneStaff) && (
+        <DayBody
+          key={sig}
+          date={date}
+          shifts={shifts}
+          fare={fare}
+          staffId={oneStaff ? staffId : null}
+          sites={sites}
+          editable={editable}
+          actualEditable={actualEditable}
+          proxy={proxy}
+          punches={punches}
+          onRemove={remove}
+          setError={setError}
+          msg={msg}
+          setMsg={setMsg}
+          onSaved={() => {
+            onSaved()
+            setLogVersion((v) => v + 1)
+          }}
+        />
+      )}
       {error && <div className="works-error">{error}</div>}
     </Modal>
+  )
+}
+
+// その日の打刻（QR・本人入力・日報から・代理打刻）。手で直した記録（manual・correction）は打刻に数えない
+function useDayPunches(date, staffId, version) {
+  const [items, setItems] = useState([])
+  useEffect(() => {
+    if (!date || date > todayJst()) return setItems([])
+    let alive = true
+    api(`/api/works/punches?${new URLSearchParams({ staff_id: staffId, date })}`)
+      .then((d) => alive && setItems((d.items || []).filter((p) => p.method !== 'manual' && p.method !== 'correction')))
+      .catch(() => alive && setItems([]))
+    return () => {
+      alive = false
+    }
+  }, [date, staffId, version])
+  return items
+}
+
+// 勤務ごとの打刻の時刻（最初の出勤〜最後の退勤）。勤務が 1 件の日は勤務の紐づけの無い打刻も含める
+function punchRange(punches, shift, single) {
+  const mine = punches.filter((p) => p.shift_id === shift.id || (single && !p.shift_id))
+  const ins = mine.filter((p) => p.kind === 'in')
+  const outs = mine.filter((p) => p.kind === 'out')
+  if (!ins.length && !outs.length) return null
+  return { in: ins[0]?.time || '', out: outs[outs.length - 1]?.time || '' }
+}
+
+const toHoursText = (min) => (min ? String(Math.round((min / 60) * 100) / 100) : '0')
+// 残業・休日時間の欄（時間。例 1.5）を分に。空は 0、読めなければ null
+const parseHours = (v) => {
+  const t = String(v).replace(/[０-９．]/g, (c) => (c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xfee0))).trim()
+  if (t === '') return 0
+  if (!/^\d+(\.\d+)?$/.test(t) || Number(t) > 24) return null
+  return Math.round(Number(t) * 60)
+}
+const initDraft = (s) => ({
+  plan_start: s.plan_start,
+  plan_end: s.plan_end,
+  site_id: s.site_id || '',
+  note: s.note || '',
+  actual_start: s.actual_start || '',
+  actual_end: s.actual_end || '',
+  ot: toHoursText(s.overtime),
+  hol: toHoursText(s.holiday),
+})
+
+function DayBody({ date, shifts, fare, staffId, sites, editable, actualEditable, proxy, punches, onRemove, setError, msg, setMsg, onSaved }) {
+  const [drafts, setDrafts] = useState(() => Object.fromEntries(shifts.map((s) => [s.id, initDraft(s)])))
+  const [fee, setFee] = useState(fare?.transport_fee ?? '')
+  const [fareNote, setFareNote] = useState(fare?.transport_note || '')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const past = usePastFares(editable ? staffId : null)
+  const actualOpen = actualEditable && (editable || date <= todayJst())
+  const canSave = editable || (actualOpen && shifts.length > 0)
+  const set = (id, k, v) => {
+    setMsg('')
+    setDrafts((d) => ({ ...d, [id]: { ...d[id], [k]: v } }))
+  }
+  const planDirty = (s, d) => d.plan_start !== s.plan_start || d.plan_end !== s.plan_end || d.site_id !== (s.site_id || '') || d.note !== (s.note || '')
+  const actualDirty = (s, d) => d.actual_start !== (s.actual_start || '') || d.actual_end !== (s.actual_end || '')
+  const extraDirty = (s, d) => parseHours(d.ot) !== s.overtime || parseHours(d.hol) !== s.holiday
+  const fareDirty = String(fee) !== String(fare?.transport_fee ?? '') || fareNote !== (fare?.transport_note || '')
+
+  const save = async () => {
+    setError('')
+    setMsg('')
+    // 先に全部を確かめてから保存する
+    const jobs = []
+    for (const s of shifts) {
+      const d = drafts[s.id]
+      if (editable && planDirty(s, d)) {
+        if (!d.plan_start || !d.plan_end) return setError('予定の時刻を入力してください')
+        if (d.plan_start >= d.plan_end) return setError('予定の終了は開始より後にしてください')
+        jobs.push(() => api('/api/works/shifts', { method: 'PATCH', body: { id: s.id, plan_start: d.plan_start, plan_end: d.plan_end, site_id: d.site_id, note: d.note } }))
+      }
+      if (actualOpen && actualDirty(s, d)) {
+        if (d.actual_start && d.actual_end && d.actual_end <= d.actual_start) return setError('実績の退勤は出勤より後の時刻にしてください')
+        jobs.push(() => api('/api/works/actuals', { method: 'POST', body: { shift_id: s.id, start: d.actual_start, end: d.actual_end, note: proxy ? reason.trim() : undefined } }))
+      }
+      if (editable && extraDirty(s, d)) {
+        const o = parseHours(d.ot)
+        const h = parseHours(d.hol)
+        if (o == null || h == null) return setError('残業・休日時間は 0〜24 の数（例: 1.5）で入力してください')
+        // 自動計算と同じ値なら手入力にしない（自動のまま）
+        jobs.push(() => api('/api/works/actuals', { method: 'POST', body: { shift_id: s.id, overtime_minutes: o === s.overtime_auto ? null : o, holiday_minutes: h === s.holiday_auto ? null : h } }))
+      }
+    }
+    if (editable && staffId && fareDirty) {
+      jobs.push(() => api('/api/works/days', { method: 'PUT', body: { staff_id: staffId, work_date: date, transport_fee: fee, transport_note: fareNote } }))
+    }
+    if (!jobs.length) return setMsg('変更はありません')
+    setBusy(true)
+    let done = 0
+    try {
+      // 予定 → 実績 → 残業・休日 の順（実績で自動計算が変わるため 1 件ずつ）
+      for (const job of jobs) {
+        await job()
+        done += 1
+      }
+      setMsg('保存しました')
+    } catch (e) {
+      setError(done ? `${e.message}（一部は保存済みです）` : e.message)
+    } finally {
+      setBusy(false)
+      if (done) onSaved()
+    }
+  }
+  const resetAuto = async (s) => {
+    setBusy(true)
+    setError('')
+    try {
+      await api('/api/works/actuals', { method: 'POST', body: { shift_id: s.id, overtime_minutes: null, holiday_minutes: null } })
+      onSaved()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const single = shifts.length === 1
+  return (
+    <>
+      {shifts.map((s) => {
+        const d = drafts[s.id]
+        const pr = date <= todayJst() ? punchRange(punches, s, single) : null
+        const manual = s.overtime_minutes != null || s.holiday_minutes != null
+        return (
+          <div key={s.id} className="ui-card works-day-card">
+            {!single && editable && (
+              <button type="button" className="icon-btn-delete works-day-card-del" title="この予定を削除" aria-label="この予定を削除" onClick={() => onRemove(s)}>
+                <IconTrash />
+              </button>
+            )}
+            <div className="works-day-grid">
+              <div className="works-day-label">予定</div>
+              <div className="works-day-value">
+                {editable ? (
+                  <span className="works-day-times">
+                    <TimeInput className="ui-input" value={d.plan_start} onChange={(v) => set(s.id, 'plan_start', v)} selectOnFocus aria-label="予定の開始" />
+                    <span>〜</span>
+                    <TimeInput className="ui-input" value={d.plan_end} onChange={(v) => set(s.id, 'plan_end', v)} selectOnFocus aria-label="予定の終了" />
+                  </span>
+                ) : (
+                  <strong>{s.plan_start}〜{s.plan_end}</strong>
+                )}
+                <span className="works-day-sub">{hoursLabel(s.minutes)} 時間{s.break_minutes ? `（休憩 ${s.break_minutes} 分）` : ''}</span>
+              </div>
+
+              <div className="works-day-label">実績</div>
+              <div className="works-day-value">
+                {actualOpen ? (
+                  <span className="works-day-times">
+                    <TimeInput className="ui-input" value={d.actual_start} onChange={(v) => set(s.id, 'actual_start', v)} selectOnFocus aria-label="出勤の時刻" />
+                    <span>〜</span>
+                    <TimeInput className="ui-input" value={d.actual_end} onChange={(v) => set(s.id, 'actual_end', v)} selectOnFocus aria-label="退勤の時刻" />
+                  </span>
+                ) : s.actual_start ? (
+                  <strong>
+                    <Diff value={s.actual_start} plan={s.plan_start} />〜{s.actual_end ? <Diff value={s.actual_end} plan={s.plan_end} /> : '（退勤なし）'}
+                  </strong>
+                ) : date <= todayJst() ? (
+                  <span>まだありません</span>
+                ) : (
+                  <span>—</span>
+                )}
+                {date <= todayJst() && (
+                  <span className="works-day-punch">打刻：{pr ? `${pr.in || '—'} 〜 ${pr.out || '—'}` : 'なし'}</span>
+                )}
+              </div>
+
+              <div className="works-day-label">現場</div>
+              <div className="works-day-value">
+                {editable ? (
+                  <select className="ui-select works-day-site" value={d.site_id} onChange={(e) => set(s.id, 'site_id', e.target.value)} aria-label="現場">
+                    <option value="">（指定なし）</option>
+                    {s.site_id && !sites.some((x) => x.id === s.site_id) && s.site && <option value={s.site_id}>{s.site.code} {s.site.name}</option>}
+                    {sites.map((x) => <option key={x.id} value={x.id}>{x.code} {x.name}</option>)}
+                  </select>
+                ) : (
+                  <span>{s.site ? `${s.site.code} ${s.site.name}` : '指定なし'}</span>
+                )}
+              </div>
+
+              {(editable || s.note) && (
+                <>
+                  <div className="works-day-label">メモ</div>
+                  <div className="works-day-value">
+                    {editable ? (
+                      <input className="ui-input works-day-note" value={d.note} maxLength={200} placeholder="代勤・時間変更の理由など" onChange={(e) => set(s.id, 'note', e.target.value)} aria-label="メモ" />
+                    ) : (
+                      <span>{s.note}</span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {editable && (
+              <div className="works-extra">
+                <div className="works-extra-row">
+                  <span className="works-extra-item">作業 <strong>{s.actual_minutes != null ? hoursLabel(s.actual_minutes) : '—'}</strong></span>
+                  <label className="works-extra-item">
+                    残業
+                    <input className="ui-input works-extra-input" inputMode="decimal" value={d.ot} onFocus={(e) => e.currentTarget.select()} onChange={(e) => set(s.id, 'ot', e.target.value)} aria-label="残業時間" />
+                  </label>
+                  <label className="works-extra-item">
+                    休日
+                    <input className="ui-input works-extra-input" inputMode="decimal" value={d.hol} onFocus={(e) => e.currentTarget.select()} onChange={(e) => set(s.id, 'hol', e.target.value)} aria-label="休日時間" />
+                  </label>
+                  <span className="works-extra-item">通常 <strong>{s.actual_minutes != null ? hoursLabel(s.normal) : '—'}</strong></span>
+                  <span className="works-extra-unit">（時間）</span>
+                  {manual && (
+                    <span className="works-extra-tools">
+                      <button type="button" className="btn-plain" disabled={busy} onClick={() => resetAuto(s)} title={`自動計算: 残業 ${toHoursText(s.overtime_auto)}・休日 ${toHoursText(s.holiday_auto)}`}>自動に戻す</button>
+                    </span>
+                  )}
+                </div>
+                <div className="works-time-hint">
+                  {s.holiday_day ? '予定勤務日以外の日のため、勤務時間は休日時間になります。' : '予定の時間帯の外で働いた時間を残業時間にします。'}
+                  {manual ? '（手で直した値）' : '（自動計算）'}
+                </div>
+              </div>
+            )}
+            {!editable && (s.overtime > 0 || s.holiday > 0) && (
+              <div>{s.overtime > 0 ? `残業 ${hoursLabel(s.overtime)} 時間　` : ''}{s.holiday > 0 ? `休日 ${hoursLabel(s.holiday)} 時間` : ''}</div>
+            )}
+            {s.warn_no_break && <div className="ui-note is-danger">6 時間を超える勤務で、休憩が 45 分未満です</div>}
+            <div className="works-time-hint">{s.source === 'manual' ? '手で追加・変更した予定' : '勤務体系から自動作成'}</div>
+          </div>
+        )
+      })}
+      {(editable || actualOpen) && shifts.length > 0 && <TimeHint />}
+      {proxy && shifts.length > 0 && (
+        <label className="ui-field works-actual-reason">
+          <span>代理入力理由（スマートフォンなし・打刻忘れなど）</span>
+          <input className="ui-input" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
+      {staffId && editable && (
+        <div className="works-day-fare">
+          <div className="works-day-label">交通費</div>
+          <div className="works-day-fare-row">
+            <FareDatalists id="df" past={past} />
+            <input className="ui-input works-fare-input" inputMode="numeric" list="df-fees" placeholder="円" value={fee} onChange={(e) => { setMsg(''); setFee(e.target.value) }} aria-label="交通費（円）" />
+            <input className="ui-input" list="df-notes" style={{ flex: '1 1 10em', minWidth: 0 }} placeholder="交通機関などの補足" maxLength={200} value={fareNote} onChange={(e) => { setMsg(''); setFareNote(e.target.value) }} aria-label="交通機関などの補足" />
+          </div>
+        </div>
+      )}
+      {staffId && !editable && (fare?.transport_fee != null || fare?.transport_note) && (
+        <div className="works-day-fare">
+          <div className="works-day-label">交通費</div>
+          <div>
+            {fare.transport_fee != null ? `${fare.transport_fee.toLocaleString('ja-JP')}円` : ''}
+            {fare.transport_note && <span>　{fare.transport_note}</span>}
+          </div>
+        </div>
+      )}
+      {(canSave || (editable && single)) && (
+        <ModalFoot>
+          {editable && single && (
+            <div className="ui-modal-foot-start">
+              <button type="button" className="icon-btn-delete" title="この予定を削除" aria-label="この予定を削除" disabled={busy} onClick={() => onRemove(shifts[0])}>
+                <IconTrash />
+              </button>
+            </div>
+          )}
+          {canSave && (
+            <div className="ui-modal-foot-end">
+              {msg && <span className="works-day-msg">{msg}</span>}
+              <button type="button" className="btn-primary works-btn-accent" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</button>
+            </div>
+          )}
+        </ModalFoot>
+      )}
+    </>
   )
 }
 
@@ -606,170 +871,6 @@ function LeaveButtons({ date, staffId, leave, isHoliday, onChanged }) {
         {specialOn ? '✓ ' : ''}特別休暇
       </button>
       <span className="works-muted works-leave-toggle-note">{!isHoliday && !specialOn ? '特別休暇は祝日だけ' : '特別休暇にすると有給休暇も付きます'}</span>
-      {error && <div className="works-error">{error}</div>}
-    </div>
-  )
-}
-
-// 残業・休日時間（2026-12-08 依頼元の要望。FileMaker の日別入力の「残業時間」「休日時間」）
-//   自動計算: 予定の時間帯の外で働いた時間＝残業、予定勤務日以外の日（休みの曜日・祝日・休館日、休日勤務扱いの曜日）の勤務時間＝休日。
-//   管理者は時間（例: 1.5）で直せる。「自動に戻す」で手入力を消す
-const toHoursText = (min) => (min ? String(Math.round((min / 60) * 100) / 100) : '0')
-function ExtraHours({ shift: s, onSaved }) {
-  const [ot, setOt] = useState(toHoursText(s.overtime))
-  const [hol, setHol] = useState(toHoursText(s.holiday))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const manual = s.overtime_minutes != null || s.holiday_minutes != null
-  const parse = (v) => {
-    const t = String(v).replace(/[０-９．]/g, (c) => (c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xfee0))).trim()
-    if (t === '') return 0
-    if (!/^\d+(\.\d+)?$/.test(t) || Number(t) > 24) return null
-    return Math.round(Number(t) * 60)
-  }
-  const send = async (body) => {
-    setBusy(true)
-    setError('')
-    try {
-      await api('/api/works/actuals', { method: 'POST', body: { shift_id: s.id, ...body } })
-      onSaved()
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  const save = () => {
-    const o = parse(ot)
-    const h = parse(hol)
-    if (o == null || h == null) return setError('残業・休日時間は 0〜24 の数（例: 1.5）で入力してください')
-    // 自動計算と同じ値なら手入力にしない（自動のまま）
-    send({ overtime_minutes: o === s.overtime_auto ? null : o, holiday_minutes: h === s.holiday_auto ? null : h })
-  }
-  const worked = s.actual_minutes
-  const dirty = parse(ot) !== s.overtime || parse(hol) !== s.holiday
-  const select = (e) => e.currentTarget.select()
-  return (
-    <div className="works-extra">
-      <div className="works-extra-row">
-        <span className="works-extra-item">作業 <strong>{worked != null ? hoursLabel(worked) : '—'}</strong></span>
-        <label className="works-extra-item">
-          残業
-          <input className="ui-input works-extra-input" inputMode="decimal" value={ot} onFocus={select} onChange={(e) => setOt(e.target.value)} aria-label="残業時間" />
-        </label>
-        <label className="works-extra-item">
-          休日
-          <input className="ui-input works-extra-input" inputMode="decimal" value={hol} onFocus={select} onChange={(e) => setHol(e.target.value)} aria-label="休日時間" />
-        </label>
-        <span className="works-extra-item">通常 <strong>{worked != null ? hoursLabel(s.normal) : '—'}</strong></span>
-        <span className="works-muted works-extra-unit">（時間）</span>
-        <span className="works-extra-tools">
-          {manual && <button type="button" className="btn-plain" disabled={busy} onClick={() => send({ overtime_minutes: null, holiday_minutes: null })} title={`自動計算: 残業 ${toHoursText(s.overtime_auto)}・休日 ${toHoursText(s.holiday_auto)}`}>自動に戻す</button>}
-          <button type="button" className="btn-plain" disabled={busy || !dirty} onClick={save}>{busy ? '保存中…' : '残業・休日を保存'}</button>
-        </span>
-      </div>
-      <div className="works-time-hint">
-        {s.holiday_day ? '予定勤務日以外の日のため、勤務時間は休日時間になります。' : '予定の時間帯の外で働いた時間を残業時間にします。'}
-        {manual ? '（手で直した値）' : '（自動計算）'}
-      </div>
-      {error && <div className="works-error">{error}</div>}
-    </div>
-  )
-}
-
-// その日の交通費（2026-12-02）。管理者は金額と補足を入れて、そばの「保存」で保存する（欄に対するボタンなので欄のそば）
-function DayFare({ date, staffId, value, editable, onSaved }) {
-  const [fee, setFee] = useState(value?.transport_fee ?? '')
-  const [note, setNote] = useState(value?.transport_note || '')
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
-  const [error, setError] = useState('')
-  const past = usePastFares(editable ? staffId : null)
-  if (!editable) {
-    if (value?.transport_fee == null && !value?.transport_note) return null
-    return (
-      <div className="works-punchlog">
-        <strong>交通費</strong> {value.transport_fee != null ? `${value.transport_fee.toLocaleString('ja-JP')}円` : ''}
-        {value.transport_note && <span className="works-muted">　{value.transport_note}</span>}
-      </div>
-    )
-  }
-  const dirty = String(fee) !== String(value?.transport_fee ?? '') || note !== (value?.transport_note || '')
-  const save = async () => {
-    setBusy(true)
-    setError('')
-    setMsg('')
-    try {
-      await api('/api/works/days', { method: 'PUT', body: { staff_id: staffId, work_date: date, transport_fee: fee, transport_note: note } })
-      setMsg('保存しました')
-      onSaved()
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="works-punchlog">
-      <strong>交通費</strong>
-      <div className="works-row-actions" style={{ margin: '4px 0 0' }}>
-        <FareDatalists id="df" past={past} />
-        <input className="ui-input works-fare-input" inputMode="numeric" list="df-fees" placeholder="円" value={fee} onChange={(e) => setFee(e.target.value)} aria-label="交通費（円）" />
-        <input className="ui-input" list="df-notes" style={{ flex: '1 1 10em', minWidth: 0 }} placeholder="交通機関などの補足" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} aria-label="交通機関などの補足" />
-        <button type="button" className="btn-plain" disabled={busy || !dirty} onClick={save}>{busy ? '保存中…' : '交通費を保存'}</button>
-        {msg && !dirty && <span className="works-muted">{msg}</span>}
-      </div>
-      {error && <div className="works-error">{error}</div>}
-    </div>
-  )
-}
-
-// その日の打刻の記録（QR・日報・手入力・代理入力の履歴。6-3）
-//   管理者の代理入力は、2026-11-25 から実績の時刻の欄に直接入れる（「代理入力理由」の欄つき）。
-//   それまでの「＋ 出勤・退勤を代理で入力」（打刻と同じく丸めて記録）は廃止。API /api/works/punch/proxy は残してある
-function PunchLog({ date, staffId, editable, version = 0 }) {
-  const [items, setItems] = useState(null)
-  const [error, setError] = useState('')
-  const load = useCallback(() => {
-    if (date > todayJst()) return setItems([])
-    api(`/api/works/punches?${new URLSearchParams({ staff_id: staffId, date })}`)
-      .then((d) => setItems(d.items))
-      .catch((e) => setError(e.message))
-  }, [date, staffId])
-  useEffect(() => {
-    load()
-  }, [load, version])
-  if (date > todayJst()) return null
-  return (
-    <div className="works-punchlog">
-      <strong>打刻の記録</strong>
-      {items && items.length === 0 && <p className="works-muted" style={{ margin: 0 }}>打刻はありません。</p>}
-      {items && items.length > 0 && (
-        <table className="ui-table works-punchlog-table">
-          <tbody>
-            {items.map((p) => (
-              <tr key={p.id}>
-                <td>{p.kind === 'in' ? '出勤' : '退勤'}</td>
-                <td>{p.time}</td>
-                <td>→ {p.adopted}</td>
-                <td>
-                  {p.site || ''}
-                  {p.flag_labels.length > 0 && <span className="works-punch-flags">　{p.flag_labels.join('・')}</span>}
-                  {p.distance_m != null && <span className="works-muted">　現場から {p.distance_m}m</span>}
-                  {p.lat != null && p.lng != null && (
-                    <span className="works-muted">
-                      　位置 {p.lat.toFixed(5)}, {p.lng.toFixed(5)}{p.accuracy_m ? `（誤差 約${Math.round(p.accuracy_m)}m）` : ''}{' '}
-                      <a href={`https://www.google.com/maps?q=${p.lat},${p.lng}`} target="_blank" rel="noopener noreferrer">地図</a>
-                    </span>
-                  )}
-                  {editable && p.method === 'qr' && p.lat == null && !p.flags?.includes('no_location') && <span className="works-muted">　位置情報なし</span>}
-                  {p.note && <span className="works-muted">　{p.note}</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
       {error && <div className="works-error">{error}</div>}
     </div>
   )
