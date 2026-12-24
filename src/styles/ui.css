@@ -240,6 +240,14 @@
 .ui-feature-head :is(.btn-plain, .btn-primary, .btn-danger, .ui-segmented-btn, .icon-btn-download, .reports-eworks-btn) {
   font-size: var(--fs-md);
 }
+/* 日報の「自主検査」「会議室予約表」は文字を内側の span（-label）が 13px で持っていたため
+   上の指定が効かず小さいままだった（2026-12-24、依頼「右上の2つのボタンのキャプションがまだ小さい」）。
+   span はボタンの大きさを引き継ぎ、eWorksを開く と合わせて検針画面のボタンと同じ太さ（700）にする */
+.ui-feature-head :is(.icon-btn-download-print-label, .icon-btn-download-meeting-label) {
+  font-size: inherit;
+  font-weight: 700;
+}
+.ui-feature-head .reports-eworks-btn { font-weight: 700; }
 /* 文字が大きくなった分、iPhone幅でタブが画面からはみ出す画面（検針マスタの6タブ）は
    はみ出させずに2段に折り返す（それまでも末尾の「取込・照合」が切れていた） */
 .ui-feature-head .ui-segmented {
