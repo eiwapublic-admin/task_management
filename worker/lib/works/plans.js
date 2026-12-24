@@ -2,7 +2,7 @@
 //
 //   GET    /api/works/shifts?month=YYYY-MM&staff_id=<uuid|all> … 月の予定（本人は自分の分だけ）
 //   POST   /api/works/shifts/generate { month, staff_id? }      … 勤務体系から予定を作る（管理者）
-//   POST   /api/works/shifts   { staff_id, work_date, site_id, plan_start, plan_end, note } … 手で追加（管理者。telework は現場から決める）
+//   POST   /api/works/shifts   { staff_id, work_date, site_id, plan_start, plan_end, note } … 手で追加（管理者）
 //   PATCH  /api/works/shifts   { id, … }                        … 手で変更（管理者）
 //   DELETE /api/works/shifts?id=…                                … 削除（管理者）
 //   日別の交通費は days.js（GET の days に含める）
@@ -16,8 +16,9 @@
 //   ・手で追加・変更した日（source='manual'）は上書きしない
 //
 // テレワーク（2026-12-25 依頼元の要望で「テレワーク」のチェック欄を廃止）:
-//   現場の選択肢（例: 990001 テレワーク）で指定する。名称に「テレワーク」を含む現場の予定は works_shifts.telework を自動で true、
-//   それ以外は false にする（自己申告の打刻・日報からの写しの除外・出勤簿の備考はこの列を見る）。列は過去の取込データの印として残す
+//   現場の選択肢（例: 990001 テレワーク）だけで表す。名称に「テレワーク」を含む現場の予定がテレワーク（shiftIsTelework）。
+//   自己申告の打刻・日報からの写しの除外・出勤簿の備考はこの判定を使う。works_shifts.telework・works_shift_patterns.telework の列は
+//   もう読み書きしない（DB には残っている）
 import { json } from '../http.js'
 import { fetchHolidays } from '../holidays.js'
 import { closedDaysInRange } from '../closedDays.js'
@@ -85,7 +86,7 @@ export function isHolidayDay(date, { sch, holidays = {}, offDays = {} }) {
 }
 
 // 1 人 1 か月分の自動作成の行を組み立てる（DB に触らない。テストしやすいよう分けている）
-export function buildStaffMonth({ staff, schedules, patterns, teleworkSites = new Set(), holidays, companyHolidays, closedDays = new Set(), month }) {
+export function buildStaffMonth({ staff, schedules, patterns, holidays, companyHolidays, closedDays = new Set(), month }) {
   const { from, days } = monthRange(month)
   const rows = []
   let anyScheduleInMonth = false
@@ -107,7 +108,6 @@ export function buildStaffMonth({ staff, schedules, patterns, teleworkSites = ne
       pattern_id: pid,
       plan_start: p.start_time.slice(0, 5),
       plan_end: p.end_time.slice(0, 5),
-      telework: !!rule.siteId && teleworkSites.has(rule.siteId),
       fee: rule.fee,
     })
   }
@@ -130,15 +130,8 @@ const INSERT_CHUNK = 500
 
 // 名称に「テレワーク」を含む現場がテレワーク
 export const isTeleworkSiteName = (name) => String(name || '').includes('テレワーク')
-// 読むときの判定: 現場がテレワークなら印が無くてもテレワーク（2026-12-25 依頼元「テレワークは現場のみで表現」。
-//   印は過去の取込データ・チェック欄廃止前に付けた分のために残す）
-export const shiftIsTelework = (shift, siteName) => !!shift.telework || isTeleworkSiteName(siteName)
-
-async function teleworkSiteIds(supabase) {
-  const { data, error } = await supabase.from('works_sites').select('id, name')
-  if (error) throw error
-  return new Set((data || []).filter((x) => isTeleworkSiteName(x.name)).map((x) => x.id))
-}
+// 予定がテレワークか＝現場の名称だけで決める（2026-12-25 依頼元「テレワークは現場のみで表現」）
+export const shiftIsTelework = (siteName) => isTeleworkSiteName(siteName)
 
 async function replaceAutoShifts(supabase, rowsByStaff, from, to) {
   const ids = [...rowsByStaff.keys()]
@@ -199,7 +192,7 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
   const { from, to } = monthRange(month)
   let q = supabase
     .from('works_shifts')
-    .select('id, staff_id, work_date, site_id, pattern_id, plan_start, plan_end, actual_start, actual_end, telework, source, note, plan_changed_at, overtime_minutes, holiday_minutes')
+    .select('id, staff_id, work_date, site_id, pattern_id, plan_start, plan_end, actual_start, actual_end, source, note, plan_changed_at, overtime_minutes, holiday_minutes')
     .gte('work_date', from)
     .lte('work_date', to)
     .order('work_date')
@@ -242,7 +235,7 @@ export async function loadMonthShifts(supabase, month, { staffIds = null, settin
       actual_start: actualStart,
       actual_end: actualEnd,
       site: site ? { code: site.code, name: site.name } : null,
-      telework: shiftIsTelework(s, site?.name),
+      telework: shiftIsTelework(site?.name),
       minutes: calc.minutes,
       break_minutes: calc.breakMinutes,
       warn_no_break: calc.warnNoBreak,
@@ -312,7 +305,7 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
   // 適用開始日がこの月より後の勤務体系も読む（「未登録」ではなく「適用開始日より前の月」と正しく出すため）
   let lq = supabase.from('works_staff_schedules').select('staff_id, valid_from').gt('valid_from', to).order('valid_from')
   if (staffIds) lq = lq.in('staff_id', staffIds)
-  const [settings, holidays, { data: staffList, error: e1 }, { data: schedules, error: e2 }, { data: later, error: e4 }, { data: pats, error: e3 }, closed, teleworkSites] = await Promise.all([
+  const [settings, holidays, { data: staffList, error: e1 }, { data: schedules, error: e2 }, { data: later, error: e4 }, { data: pats, error: e3 }, closed] = await Promise.all([
     loadSettings(supabase),
     // 祝日が取れないときは作らない（祝日に予定が入ってしまうのを防ぐ）
     holidaysOf(month),
@@ -321,7 +314,6 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
     lq,
     supabase.from('works_shift_patterns').select('id, name, start_time, end_time'),
     closedDaysInRange(supabase, from, to),
-    teleworkSiteIds(supabase),
   ])
   if (e1) throw e1
   if (e2) throw e2
@@ -338,7 +330,7 @@ export async function generateMonth(supabase, month, { staffIds = null, actor = 
   const done = []
   for (const s of staffList) {
     const mine = schedules.filter((x) => x.staff_id === s.id)
-    const { rows, reason } = buildStaffMonth({ staff: s, schedules: mine, patterns, teleworkSites, holidays, companyHolidays, closedDays, month })
+    const { rows, reason } = buildStaffMonth({ staff: s, schedules: mine, patterns, holidays, companyHolidays, closedDays, month })
     // この月に使える勤務体系が無いときは、今ある予定に手を付けない（2026-11-24: 予定と実績が消えた不具合の対策）
     if (!mine.length) {
       const next = later.find((x) => x.staff_id === s.id)
@@ -385,14 +377,13 @@ export async function handleGenerate(req) {
   }
 }
 
-// 時刻・現場・テレワークのどれかが変わったか（メモだけの変更は本人へ知らせない）
+// 時刻・現場のどれかが変わったか（メモだけの変更は本人へ知らせない）
 function planChanged(cur, row) {
   if (!cur) return false
   if (row.work_date !== undefined && row.work_date !== cur.work_date) return true
   if (row.plan_start !== undefined && row.plan_start !== cur.plan_start.slice(0, 5)) return true
   if (row.plan_end !== undefined && row.plan_end !== cur.plan_end.slice(0, 5)) return true
   if (row.site_id !== undefined && (row.site_id || null) !== (cur.site_id || null)) return true
-  if (row.telework !== undefined && !!row.telework !== !!cur.telework) return true
   return false
 }
 
@@ -409,14 +400,6 @@ async function notifyPlanChange(supabase, shift, title) {
   } catch (err) {
     console.error('works 予定変更の通知に失敗:', err)
   }
-}
-
-// 予定の現場がテレワークの現場か（手で追加・変更するとき）
-async function siteIsTelework(supabase, siteId) {
-  if (!siteId) return false
-  const { data, error } = await supabase.from('works_sites').select('name').eq('id', siteId).maybeSingle()
-  if (error) throw error
-  return isTeleworkSiteName(data?.name)
 }
 
 function pickShift(b) {
@@ -504,7 +487,6 @@ export async function handleShifts(req) {
       if (!UUID_RE.test(String(b.staff_id || ''))) return json({ error: 'スタッフが正しくありません' }, 400)
       const row = pickShift(b)
       if (!row.work_date || !row.plan_start || !row.plan_end) return json({ error: '日付と時刻を入力してください' }, 400)
-      row.telework = await siteIsTelework(supabase, row.site_id)
       const { data, error: e } = await supabase
         .from('works_shifts')
         .insert({ ...row, staff_id: b.staff_id, source: 'manual', created_by: ctx.user.id, plan_changed_at: new Date().toISOString() })
@@ -519,12 +501,11 @@ export async function handleShifts(req) {
       const b = await req.json().catch(() => ({}))
       if (!UUID_RE.test(String(b.id || ''))) return json({ error: 'id が正しくありません' }, 400)
       const row = pickShift(b)
-      const { data: cur } = await supabase.from('works_shifts').select('plan_start, plan_end, site_id, telework, work_date').eq('id', b.id).maybeSingle()
+      const { data: cur } = await supabase.from('works_shifts').select('plan_start, plan_end, site_id, work_date').eq('id', b.id).maybeSingle()
       if (!cur) return json({ error: '予定が見つかりません' }, 404)
       const start = row.plan_start || cur.plan_start.slice(0, 5)
       const end = row.plan_end || cur.plan_end.slice(0, 5)
       if (start >= end) return json({ error: '終了は開始より後にしてください' }, 400)
-      if (row.site_id !== undefined) row.telework = await siteIsTelework(supabase, row.site_id)
       // 手で直した予定は、再作成で上書きしないよう manual にする
       const { data, error: e } = await supabase
         .from('works_shifts')

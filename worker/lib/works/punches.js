@@ -99,13 +99,13 @@ async function loadSettings(supabase) {
 async function dayShifts(supabase, staffId, date) {
   const { data, error } = await supabase
     .from('works_shifts')
-    .select('id, site_id, plan_start, plan_end, actual_start, actual_end, telework, source, site:works_sites(name)')
+    .select('id, site_id, plan_start, plan_end, actual_start, actual_end, source, site:works_sites(name)')
     .eq('staff_id', staffId)
     .eq('work_date', date)
     .order('plan_start')
   if (error) throw error
-  // テレワークは現場で判定（印だけの過去分も含む）
-  return (data || []).map(({ site, ...s }) => ({ ...s, telework: shiftIsTelework(s, site?.name) }))
+  // テレワークは現場の名称で判定
+  return (data || []).map(({ site, ...s }) => ({ ...s, telework: shiftIsTelework(site?.name) }))
 }
 
 // 打刻をどの勤務区間に結びつけるか。
