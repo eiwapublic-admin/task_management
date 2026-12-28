@@ -35,7 +35,8 @@ body.pdf-capture-mode .mps-sheet {
 .mps-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: repeat(4, 66mm);
+  /* 66→64mm（写真枠も62→60mm）。Safari のプリントは中身を 8mm 下げた PDF を印刷する（lib/printablePdf.js）ため、中身の下端は上から 281mm 以内（下の余白 16mm 以上）に収める（2026-12-28） */
+  grid-template-rows: repeat(4, 64mm);
   gap: 2mm;
 }
 
@@ -48,7 +49,7 @@ body.pdf-capture-mode .mps-sheet {
 
 .mps-photo {
   flex: 0 0 47mm;
-  height: 62mm;
+  height: 60mm;
   display: flex;
   align-items: center;
   justify-content: center;

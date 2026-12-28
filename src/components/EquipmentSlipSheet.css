@@ -20,7 +20,8 @@ body.pdf-capture-mode .equip-slip-sheet {
   width: 210mm;
   height: 297mm;
   overflow: hidden;
-  padding: 8mm 12mm;
+  /* 下だけ 10mm（2件目の伝票の下端を上げる）。Safari のプリントは中身を 8mm 下げた PDF を印刷する（lib/printablePdf.js）ため、中身の下端は上から 281mm 以内（下の余白 16mm 以上）に収める（2026-12-28） */
+  padding: 8mm 12mm 10mm;
   background: #fff;
   color: #000;
   font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'BIZ UDPGothic', Meiryo, system-ui, sans-serif;

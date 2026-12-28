@@ -112,7 +112,8 @@ body.pdf-capture-mode .chl-sheet {
 }
 
 .chl-sheet-table td {
-  height: 6.2mm;
+  /* 6.2→6.0mm。Safari のプリントは中身を 8mm 下げた PDF を印刷する（lib/printablePdf.js）ため、中身の下端は上から 281mm 以内（下の余白 16mm 以上）に収める（2026-12-28）。38行で約7.6mm上がる */
+  height: 6mm;
   padding: 0 1mm;
   font-size: 9pt;
   text-align: center;
