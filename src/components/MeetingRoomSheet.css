@@ -60,11 +60,17 @@ body.pdf-capture-mode .mr-sheet {
   font-weight: 700;
 }
 
-/* ---- 本体の表 ---- */
+/* ---- 本体の表 ----
+   罫線は border-collapse: separate（隙間0）にして、各セルの右と下にだけ線を引く（2026-12-28）。
+   以前は collapse だったが、html2canvas は collapse の表で隣り合うセルの線を両方とも描くため、
+   行や列ごとに線が二重になったりならなかったりして、罫線の太さがまちまちに見えた
+   （「罫線の太さがまちまち」との依頼。検針お渡し票・落とし物の掲示と同じ作り方。
+   プロジェクトスキル print-and-pdf-download）。左端・上端の線は引かず、外枠（.mr-sheet-frame）に任せる */
 .mr-sheet-table {
   width: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   border: none;
   /* 外枠（.mr-sheet-frame の黒地）が透けないよう、表自体は白で塗る */
   background: #fff;
@@ -76,7 +82,9 @@ body.pdf-capture-mode .mr-sheet {
 
 .mr-sheet-table th,
 .mr-sheet-table td {
-  border: 0.15mm solid #000;
+  border: none;
+  border-right: 0.15mm solid #000;
+  border-bottom: 0.15mm solid #000;
   padding: 0;
   text-align: center;
   vertical-align: middle;
@@ -86,29 +94,16 @@ body.pdf-capture-mode .mr-sheet {
   overflow: hidden;
 }
 
-/* 表の外枠（2026-10-01）。html2canvas は border-collapse の表で、表自体の枠線を
-   内側の罫線（隣り合うセルの線が重なって太く出る）と同じか細いくらいにしか描かず、
-   左右の外枠が内側の線に埋もれて見えなかった。最初は外周のセルに0.6mmの太線を付けたが、
-   「もう少し細く。ただし内側の罫線よりは太く」との依頼（同日）を受けて作り方を変えた。
-   ・枠線（border）の太さはブラウザが1px単位に切り捨てる（0.4mm＝1.5pxでも1pxになる）ため、
-     1pxの内側の罫線と2pxの太線の中間が作れない
-   ・box-shadow は html2canvas が表に描かない
-   そこで表を黒地の箱（.mr-sheet-frame）で包み、その padding を外枠として見せる。padding は
-   切り捨てられないので mm 指定どおりの太さになる。外周のセルの線は外枠と重なって二重線に
-   見えるため消す。分見出し行（.mr-row-minutes）の先頭セルは、日付・曜日列を rowSpan で
-   上の行に譲っているため左端ではない。左線を消す対象から外す */
+/* 表の外枠（2026-10-01）。表を黒地の箱（.mr-sheet-frame）で包み、その padding を外枠として
+   見せる（枠線の太さはブラウザが1px単位に切り捨てるが、padding は mm 指定どおりの太さになる。
+   box-shadow は html2canvas が表に描かない）。右端の列・最下行のセルの線は外枠と重なって
+   二重線に見えるため消す */
 .mr-sheet-frame {
   padding: 0.65mm;
   background: #000;
 }
-.mr-sheet-table tr:not(.mr-row-minutes) > :first-child {
-  border-left: none;
-}
 .mr-sheet-table tr > :last-child {
   border-right: none;
-}
-.mr-row-hours th {
-  border-top: none;
 }
 .mr-sheet-table tbody tr:last-child td {
   border-bottom: none;
@@ -130,20 +125,16 @@ body.pdf-capture-mode .mr-sheet {
   font-size: 7pt;
 }
 
-/* 毎時「00」と「30」の間の縦罫線は、毎時の境界線（30→次の00）より細い点線にして
-   区別する（2026-08-30）。列位置は date/wd の2列を除いた時間帯18列のうち、
-   奇数列目（1,3,5…）が「00」・偶数列目（2,4,6…）が「30」にあたる。
+/* 毎時「00」と「30」の間の縦罫線は点線にして、毎時の境界線（30→次の00）と区別する
+   （2026-08-30）。罫線は各セルの右にだけ引くので、「00」の列の右線を点線にする。
+   列位置は date/wd の2列を除いた時間帯18列のうち、奇数列目（1,3,5…）が「00」にあたる。
    ・分見出し行（.mr-row-minutes）は date/wd 分の先頭2列を持たない（rowSpanで
-     上の行に譲っている）ため、そのままnth-child(odd/even)で「00」「30」を判定できる
-   ・日の行・列見出し（記入例は colspan で個々のセルを持たないため対象外）は
-     先頭2列（日付・曜日）がある分、2n+3（00）/2n+4（30）で判定する */
+     上の行に譲っている）ため、そのまま nth-child(odd) で「00」を判定できる
+   ・日の行（記入例は colspan で個々のセルを持たないため対象外）は
+     先頭2列（日付・曜日）がある分、2n+3 で判定する */
 .mr-row-minutes th:nth-child(odd),
 .mr-sheet-table tbody tr:not(.mr-row-example) td:nth-child(2n+3) {
-  border-right: 0.1mm dotted #000;
-}
-.mr-row-minutes th:nth-child(even),
-.mr-sheet-table tbody tr:not(.mr-row-example) td:nth-child(2n+4) {
-  border-left: 0.1mm dotted #000;
+  border-right: 0.15mm dotted #000;
 }
 
 /* 記入例（見本）の行。10:00〜12:30の予約例を1つのセルに2行で示す */
