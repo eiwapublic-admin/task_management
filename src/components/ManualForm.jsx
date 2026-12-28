@@ -33,6 +33,7 @@ export default function ManualForm({ existing, defaultKind = 'response', manuals
   const [deletedIds, setDeletedIds] = useState(() => new Set()) // 消し終えた添付ファイルの id
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [dragOver, setDragOver] = useState(false)
   const fileInputRef = useRef(null)
   // 項目の保存は済んだが添付で失敗したとき、やり直しで項目を二重に作らないよう保存済みの id を覚えておく
   const savedRef = useRef(existing || null)
@@ -116,7 +117,15 @@ export default function ManualForm({ existing, defaultKind = 'response', manuals
   }
 
   return (
-    <div className="ui-overlay" role="dialog" aria-modal="true" onClick={close}>
+    // 枠の外にファイルを落としても、ブラウザがそのファイルを開いて入力が消えないよう既定動作を止める
+    <div
+      className="ui-overlay"
+      role="dialog"
+      aria-modal="true"
+      onClick={close}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => e.preventDefault()}
+    >
       <div className="ui-modal" onClick={(e) => e.stopPropagation()}>
         <div className="ui-modal-head">
           <h3 className="ui-modal-title">{existing ? '業務マニュアルの修正' : '業務マニュアルに追加'}</h3>
@@ -238,14 +247,32 @@ export default function ManualForm({ existing, defaultKind = 'response', manuals
                 e.target.value = ''
               }}
             />
-            <button
-              type="button"
-              className="btn-plain manuals-form-attachment-add"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={saving}
+            {/* 2026-12-28 依頼: ファイルをドラッグ＆ドロップでも添付できる（PC向け）。枠の中にボタンも置く */}
+            <div
+              className={`manuals-form-dropzone${dragOver ? ' is-dragover' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault()
+                if (!saving) setDragOver(true)
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragOver(false)
+                if (!saving) addFiles(e.dataTransfer.files)
+              }}
             >
-              ＋ ファイルを追加
-            </button>
+              <span className="manuals-form-dropzone-hint">ここにファイルをドラッグ＆ドロップ、または</span>
+              <button
+                type="button"
+                className="btn-plain manuals-form-attachment-add"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={saving}
+              >
+                ＋ ファイルを追加
+              </button>
+            </div>
           </div>
 
           <div className="ui-field">

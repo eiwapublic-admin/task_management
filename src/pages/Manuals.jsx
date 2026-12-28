@@ -198,29 +198,11 @@ export default function Manuals() {
               )}
             </div>
           }
-          actions={
-            <>
-              <button
-                type="button"
-                className="btn-primary manuals-add-btn"
-                onClick={() => setEditing({ kind: tab === 'all' ? 'response' : tab })}
-              >
-                項目を追加
-              </button>
-              <button
-                type="button"
-                className="icon-btn-add manuals-add-icon-btn"
-                onClick={() => setEditing({ kind: tab === 'all' ? 'response' : tab })}
-                aria-label="項目を追加"
-                title="項目を追加"
-              >
-                ＋
-              </button>
-            </>
-          }
         />
 
+        {/* 2026-12-28 依頼「項目を追加ボタンを『＋』にして表の右上へ」。種類タブの行の右端に置く */}
         <div className="manuals-tabs-row">
+          <div className="manuals-tabs-scroll">
           <div className="ui-segmented manuals-tabs" role="tablist" aria-label="種類">
             {[{ key: 'all', label: 'すべて' }, ...MANUAL_KINDS].map((k) => (
               <button
@@ -236,6 +218,16 @@ export default function Manuals() {
               </button>
             ))}
           </div>
+          </div>
+          <button
+            type="button"
+            className="icon-btn-add manuals-add-btn"
+            onClick={() => setEditing({ kind: tab === 'all' ? 'response' : tab })}
+            aria-label="項目を追加"
+            title="項目を追加"
+          >
+            ＋
+          </button>
         </div>
 
         {error && (
