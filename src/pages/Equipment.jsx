@@ -4,6 +4,7 @@ import useNavStateAction from '../lib/useNavStateAction'
 import FeatureHeader from '../components/FeatureHeader'
 import EquipmentInForm from '../components/EquipmentInForm'
 import EquipmentOutForm from '../components/EquipmentOutForm'
+import EquipmentChartGrid from '../components/EquipmentChartGrid'
 import { IconDocument } from '../components/Icons'
 import useEquipmentSlipPdfExport from '../hooks/useEquipmentSlipPdfExport'
 import { getCurrentUser } from '../lib/auth'
@@ -23,6 +24,9 @@ const PERIODS = [
   { key: '1y', label: '1年' },
   { key: 'all', label: '全期間' },
 ]
+
+// 並べ順「グラフ」の期間（2026-12-28。依頼元の指定で 1年・3年・5年）
+const CHART_YEARS = [1, 3, 5]
 
 // 年月順表示（2026-08-26）用のヘルパー。違反車両一覧（ParkingViolations.jsx）と
 // 同じ考え方で、JSTの'YYYY-MM'をキーにする
@@ -68,7 +72,11 @@ export default function Equipment() {
   const [mode, setMode] = useState(null) // null | 'in' | 'out'
   // 並べ順（2026-08-26）。'item'＝備品順（既定・従来どおりカテゴリ→備品ごとの明細表）、
   // 'month'＝年月順（全備品の明細を年月でグルーピングし、直近から日付順に混在表示）
+  // 'chart'＝入出庫・在庫グラフ（2026-12-28。EquipmentChartGrid）
   const [listView, setListView] = useState('item')
+  const [chartYears, setChartYears] = useState(1)
+  // 機能検索の「備品の入出庫・在庫グラフ」から来たらグラフ表示にする
+  useNavStateAction('equipmentView', (v) => setListView(v))
   const slipExport = useEquipmentSlipPdfExport()
   // 出庫/入庫フォームをどの備品を選んだ状態で開くか。在庫一覧の行の「出」「入」ボタンから
   // 開いた場合はその備品のid、ヘッダの「出庫」「入庫」ボタンから開いた場合は空欄（2026-08-18）
@@ -226,6 +234,14 @@ export default function Equipment() {
                 >
                   年月順
                 </button>
+                <button
+                  type="button"
+                  className={`ui-segmented-btn${listView === 'chart' ? ' is-active' : ''}`}
+                  aria-pressed={listView === 'chart'}
+                  onClick={() => setListView('chart')}
+                >
+                  グラフ
+                </button>
               </div>
               {/* 修理伝票（テナント設置分）は年月順表示からしか出力できないため、
                   備品順を見ている人にも気付けるよう注釈を添える（2026-09-02。
@@ -235,18 +251,34 @@ export default function Equipment() {
                 修理伝票を出力する場合は「年月順」表示にして下さい
               </span>
               </div>
-              <select
-                className="equipment-period-select"
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                aria-label="明細の表示期間"
-              >
-                {PERIODS.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
+              {/* グラフ表示のときは明細の期間の代わりにグラフの期間（1年・3年・5年）を出す */}
+              {listView === 'chart' ? (
+                <select
+                  className="equipment-period-select"
+                  value={chartYears}
+                  onChange={(e) => setChartYears(Number(e.target.value))}
+                  aria-label="グラフの期間"
+                >
+                  {CHART_YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      {y}年
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <select
+                  className="equipment-period-select"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                  aria-label="明細の表示期間"
+                >
+                  {PERIODS.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               {/* 絞り込みは機能ヘッダの左側にまとめる（2026-08-12。以前は一覧の下端にあり、
                   スクロールしないと見つからなかった）。文言は2026-08-13に「無効品込み」へ短縮 */}
               <label className="equipment-toggle-disabled">
@@ -301,6 +333,8 @@ export default function Equipment() {
 
         {loading ? (
           <p className="dashboard-loading">読み込み中…</p>
+        ) : listView === 'chart' ? (
+          <EquipmentChartGrid items={items} years={chartYears} />
         ) : listView === 'month' ? (
           monthGroups.length === 0 ? (
             <p className="ui-empty">この期間の入出庫記録はありません。</p>

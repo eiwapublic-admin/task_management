@@ -64,6 +64,7 @@ export const FEATURES = [
   { title: '備品（在庫一覧）', group: '備品', to: '/equipment', keywords: ['在庫', '消耗品', '蛍光灯', '入出庫'] },
   { title: '備品を出庫', group: '備品', to: '/equipment', state: { equipmentMode: 'out' }, keywords: ['在庫', '払い出し', '持ち出し', 'テナント設置', '署名'] },
   { title: '備品を入庫', group: '備品', to: '/equipment', state: { equipmentMode: 'in' }, staffOnly: true, keywords: ['在庫', '仕入れ', '補充'] },
+  { title: '備品の入出庫・在庫グラフ', group: '備品', to: '/equipment', state: { equipmentView: 'chart' }, where: '備品の並べ順「グラフ」。各備品の履歴画面の上にも大きなグラフ', keywords: ['グラフ', '在庫推移', '入庫', '出庫', '推移', '棒グラフ', '折れ線'] },
   { title: '修理伝票（PDF）', group: '備品', to: '/equipment', where: '備品の「年月順」表示で、各月の修理伝票ボタン', staffOnly: true, keywords: ['備品', '伝票', 'テナント設置'] },
   { title: '備品マスタ', group: '備品', to: '/equipment/items', staffOnly: true, keywords: ['備品', '品目', '在庫', 'マスタ'] },
   { title: 'テナントマスタ', group: '備品', to: '/equipment/tenants', staffOnly: true, keywords: ['テナント', '入居者', '部屋番号', 'マスタ', '退去'] },

@@ -64,6 +64,7 @@ import {
   handleEquipmentTransactionUpdate,
   handleEquipmentTransactionDelete,
   handleEquipmentSuggest,
+  handleEquipmentMonthly,
   handleEquipmentTenantList,
   handleEquipmentTenantUpdate,
   handleEquipmentSignatureUpload,
@@ -1258,6 +1259,10 @@ async function route(req, env) {
     if (req.method === 'POST') return handleEquipmentTransactionCreate(req)
     if (req.method === 'PATCH') return handleEquipmentTransactionUpdate(req)
     if (req.method === 'DELETE') return handleEquipmentTransactionDelete(req)
+    return json({ error: 'Method Not Allowed' }, 405)
+  }
+  if (pathname === '/api/equipment/monthly') {
+    if (req.method === 'GET') return handleEquipmentMonthly(req)
     return json({ error: 'Method Not Allowed' }, 405)
   }
   if (pathname === '/api/equipment/suggest') {

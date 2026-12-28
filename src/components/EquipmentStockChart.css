@@ -1,0 +1,67 @@
+/* 備品の入出庫・在庫グラフ（2026-12-28〜。EquipmentStockChart.jsx） */
+.esc {
+  position: relative;
+  width: 100%;
+}
+.esc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: inherit;
+}
+.esc-grid { stroke: var(--border); stroke-width: 1; }
+.esc-zero { stroke: #9ca3af; stroke-width: 1; }
+.esc-axis { fill: var(--text-strong); }
+.esc-bar-in { fill: #257de0; }
+.esc-bar-out { fill: #f47230; }
+.esc-value { fill: var(--text-strong); }
+.esc-line { fill: none; stroke: #111827; stroke-width: 2; stroke-linejoin: round; }
+.esc-dot { fill: #111827; stroke: #fff; stroke-width: 1.5; }
+.esc-last { fill: var(--text-strong); font-weight: 700; }
+.esc-warn { stroke: #6b7280; stroke-width: 1; stroke-dasharray: 4 3; }
+.esc-warn-label { fill: var(--text-muted); }
+.esc-hover-band { fill: #f3f4f6; }
+.esc-hit { fill: transparent; cursor: default; }
+.esc-large .esc-hit { cursor: pointer; }
+
+.esc-tip {
+  position: absolute;
+  top: 8px;
+  margin-left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 130px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-size: var(--fs-sm);
+  color: var(--text-strong);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
+}
+.esc-tip.is-left { transform: translateX(calc(-100% - 24px)); }
+
+.esc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: var(--fs-sm);
+  color: var(--text-strong);
+}
+.esc-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.esc-swatch.is-in { background: #257de0; }
+.esc-swatch.is-out { background: #f47230; }
+.esc-swatch.is-line { width: 16px; height: 2px; border-radius: 0; background: #111827; vertical-align: 3px; }
+.esc-swatch.is-warn { width: 16px; height: 0; border-radius: 0; border-top: 2px dashed #6b7280; vertical-align: 3px; }
+.esc-swatch.is-dot { width: 9px; height: 9px; border-radius: 50%; background: #111827; }
