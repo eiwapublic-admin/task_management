@@ -1,16 +1,20 @@
 /* 業務マニュアル（2026-10-13〜）。検索窓は連絡帳と同じ .contacts-search-bar を使う */
 
-.manuals-add-icon-btn { display: none; }
-
-@media (max-width: 768px) {
-  .manuals-add-btn { display: none; }
-  .manuals-add-icon-btn { display: inline-flex; }
+/* 種類タブの行。タブは左で横スクロール、「＋」（項目を追加）は右端に固定（2026-12-28） */
+.manuals-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
-.manuals-tabs-row {
-  margin-bottom: var(--space-3);
+.manuals-tabs-scroll {
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
 }
+
+.manuals-add-btn { flex: none; }
 
 .manuals-tab-count {
   font-size: var(--fs-2xs);
@@ -282,4 +286,23 @@
 .manuals-form-attachment.is-removed .manuals-form-attachment-size { opacity: 0.5; text-decoration: line-through; }
 .manuals-form-attachment-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .manuals-form-attachment-size { flex: none; font-size: var(--fs-2xs); color: var(--text-strong); }
-.manuals-form-attachment-add { align-self: flex-start; margin-top: var(--space-1); }
+.manuals-form-attachment-add { flex: none; }
+
+/* 添付ファイルのドラッグ＆ドロップ枠（2026-12-28）。「＋ ファイルを追加」ボタンもこの枠の中 */
+.manuals-form-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-3);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  text-align: center;
+}
+
+.manuals-form-dropzone.is-dragover { border-color: var(--color-primary); background: var(--color-primary-weak); }
+
+.manuals-form-dropzone-hint { font-size: var(--fs-sm); color: var(--text-muted); }

@@ -107,6 +107,7 @@ export const FEATURES = [
   { title: '連絡帳', group: 'その他', to: '/contacts', staffOnly: true, keywords: ['電話帳', '連絡先', '業者', '電話番号'] },
   { title: '連絡帳を自動作成', group: '連絡帳', to: '/contacts', where: '連絡帳の「連絡帳を自動作成」ボタン', staffOnly: true, keywords: ['連絡先', 'メールから'] },
   { title: '業務マニュアル', group: 'その他', to: '/manuals', staffOnly: true, keywords: ['手順', '手引き', 'マニュアル', '対応'] },
+  { title: '業務マニュアルに項目を追加', group: 'その他', to: '/manuals', where: '業務マニュアルの表の右上の「＋」（添付ファイルはドラッグ＆ドロップでも可）', staffOnly: true, keywords: ['マニュアル', '新規', '添付'] },
   { title: 'メール送付管理（メール作成）', group: 'メール送付管理', to: '/tenant-mail?tab=compose', staffOnly: true, keywords: ['テナントへのメール', '一斉メール', 'bcc', '案内'] },
   { title: 'メールの雛型', group: 'メール送付管理', to: '/tenant-mail?tab=templates', staffOnly: true, keywords: ['テンプレート', '件名', '本文', '文面'] },
   { title: 'メールの宛先・返信先', group: 'メール送付管理', to: '/tenant-mail?tab=recipients', staffOnly: true, keywords: ['テナントの宛先', 'メールアドレス', '返信先'] },
