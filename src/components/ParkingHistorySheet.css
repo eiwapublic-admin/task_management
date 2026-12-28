@@ -96,7 +96,8 @@ body.pdf-capture-mode .pvh-sheet {
 }
 
 .pvh-sheet-table td {
-  height: 6.4mm;
+  /* 6.4→6.2mm。Safari のプリントは中身を 8mm 下げた PDF を印刷する（lib/printablePdf.js）ため、中身の下端は上から 281mm 以内（下の余白 16mm 以上）に収める（2026-12-28）。36行で約7mm上がる */
+  height: 6.2mm;
   padding: 0 1mm;
   font-size: 8pt;
   text-align: left;

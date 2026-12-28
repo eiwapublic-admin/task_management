@@ -13,7 +13,7 @@ export default function WasteSheet({ month, holidays }) {
 
   // 縦の余白を「日数分の行＋合計行」で均等割りする（見出し2段・区切り行は固定高さ）
   const totalLines = total + 1
-  const rowHeight = `calc((297mm - 20mm - 10mm - 14mm - 3mm) / ${totalLines})`
+  const rowHeight = `calc((297mm - 26mm - 10mm - 14mm - 3mm) / ${totalLines})`
 
   return (
     <div className="waste-sheet">
