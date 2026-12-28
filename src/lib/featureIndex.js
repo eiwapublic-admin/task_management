@@ -53,7 +53,7 @@ export const FEATURES = [
   { title: 'ビルメンテナンス管理（メンテナンス予定）', group: 'ビルメン', to: '/bilmen', keywords: ['ビルメン', '点検予定', '保守', '業者'] },
   { title: '予定の自動作成', group: 'ビルメン', to: '/bilmen', where: 'ビルメンの「予定の自動作成」ボタン', staffOnly: true, keywords: ['ビルメン', '作成'] },
   { title: '予定を追加', group: 'ビルメン', to: '/bilmen', where: 'ビルメンの［＋］ボタン', staffOnly: true, keywords: ['ビルメン', '新規', '登録'] },
-  { title: '1階掲示用の日程表（PDF）', group: 'ビルメン', to: '/bilmen', where: 'ビルメンの「日程表」ボタン', keywords: ['ビルメン', '掲示', '印刷'] },
+  { title: '1階掲示用の日程表（PDF）', group: 'ビルメン', to: '/bilmen', where: 'ビルメンの「日程表」ボタン（表型・カレンダー型を選択）', keywords: ['ビルメン', '掲示', '印刷', 'カレンダー'] },
   { title: '連絡票（PDF）', group: 'ビルメン', to: '/bilmen', where: 'ビルメンの「連絡票」ボタン', keywords: ['ビルメン', 'テナント', 'お知らせ', '休館日のお知らせ'] },
   { title: 'テナントへ報知（連絡票のメール）', group: 'ビルメン', to: '/bilmen', where: 'ビルメンの「報知」ボタン', staffOnly: true, keywords: ['ビルメン', '案内メール', '通知', '送付'] },
   { title: 'Google カレンダーへ反映', group: 'ビルメン', to: '/bilmen', where: 'ビルメンの「カレンダー」ボタン', staffOnly: true, keywords: ['ビルメン', '栄和共通', '予定'] },

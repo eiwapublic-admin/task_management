@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import BilmenScheduleSheet from '../components/BilmenScheduleSheet'
+import BilmenScheduleCalendarSheet from '../components/BilmenScheduleCalendarSheet'
 import AttachmentPreview from '../components/AttachmentPreview'
 import PdfPreviewActions from '../components/PdfPreviewActions'
 import PdfBusyOverlay from '../components/PdfBusyOverlay'
@@ -13,6 +14,7 @@ import { createPrintablePdf } from '../lib/printablePdf'
 // 画面外に組んだ紙様式のシートを html2canvas で撮り、A4縦1枚のPDFにしてアプリ内で
 // プレビュー表示する。呼び出し元（Bilmen.jsx）が既に読み込んでいる当月の予定
 // （schedules）と祝日をそのまま渡してもらう形にし、このフック自身は取得を行わない。
+// layout は 'table'（表型・既定）か 'calendar'（カレンダー型、2026-12-28〜）。
 export default function useBilmenSchedulePdfExport() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -20,7 +22,7 @@ export default function useBilmenSchedulePdfExport() {
   const [sheetData, setSheetData] = useState(null)
   const sheetRef = useRef(null)
 
-  async function download(month, schedules, holidays, revisedOn = '') {
+  async function download(month, schedules, holidays, revisedOn = '', layout = 'table') {
     setBusy(true)
     setError('')
     try {
@@ -30,7 +32,7 @@ export default function useBilmenSchedulePdfExport() {
       // 日報・自主検査表と同じ /api/report/closed-days から取る。取れなくても日程表は出す
       const closed = await fetchClosedDays({ month }).catch(() => [])
 
-      setSheetData({ month, items, holidays, closedDays: new Set(closed), outputDate, revisedOn })
+      setSheetData({ month, items, holidays, closedDays: new Set(closed), outputDate, revisedOn, layout })
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       if (!sheetRef.current) throw new Error('シートの準備に失敗しました')
 
@@ -42,14 +44,14 @@ export default function useBilmenSchedulePdfExport() {
       document.body.classList.add('pdf-capture-mode')
       try {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const sheet = sheetRef.current.querySelector('.bsch-sheet')
+        const sheet = sheetRef.current.querySelector('.bsch-sheet, .bcal-sheet')
         if (!sheet) throw new Error('シートの準備に失敗しました')
 
         const canvas = await html2canvas(sheet, { scale: 3, backgroundColor: '#ffffff' })
         const pdf = createPrintablePdf(jsPDF, { unit: 'mm', format: 'a4', orientation: 'portrait' })
         pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST')
 
-        const filename = `日程表_${month}.pdf`
+        const filename = layout === 'calendar' ? `日程表_カレンダー_${month}.pdf` : `日程表_${month}.pdf`
         const pdfBlob = pdf.output('blob')
         const previewUrl = await getReportPdfPreviewUrl(pdf.printBlob(), filename, 'bilmen-schedule')
         setPreview({ filename, url: previewUrl, blob: pdfBlob })
@@ -64,10 +66,11 @@ export default function useBilmenSchedulePdfExport() {
     }
   }
 
+  const Sheet = sheetData?.layout === 'calendar' ? BilmenScheduleCalendarSheet : BilmenScheduleSheet
   const sheetsPortal = sheetData
     ? createPortal(
         <div ref={sheetRef}>
-          <BilmenScheduleSheet
+          <Sheet
             month={sheetData.month}
             buildingName={BILMEN_BUILDING_NAME}
             items={sheetData.items}

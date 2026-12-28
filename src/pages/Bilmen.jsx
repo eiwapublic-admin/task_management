@@ -73,6 +73,8 @@ export default function Bilmen() {
   const [monthlyNote, setMonthlyNote] = useState(EMPTY_MONTHLY_NOTE)
   const [editingNote, setEditingNote] = useState(false)
   const [pickingLayout, setPickingLayout] = useState(false)
+  // 日程表の型（表型・カレンダー型）を選ぶモーダル（2026-12-28〜）
+  const [pickingScheduleLayout, setPickingScheduleLayout] = useState(false)
   // Google カレンダー反映（Phase 3。2026-09-29〜）。開始月より前の月は反映できない（7-2）
   const [calendarSettings, setCalendarSettings] = useState({ start_month: null, calendar_ready: false })
   const [syncingCalendar, setSyncingCalendar] = useState(false)
@@ -376,9 +378,9 @@ export default function Bilmen() {
                 <button
                   type="button"
                   className="btn-plain"
-                  onClick={() => scheduleExport.download(month, schedules, holidays, monthlyNote.revised_on)}
+                  onClick={() => setPickingScheduleLayout(true)}
                   disabled={scheduleExport.busy}
-                  title="1階掲示用の日程表PDFを出力"
+                  title="1階掲示用の日程表PDFを出力（表型・カレンダー型を選べます）"
                 >
                   <IconDocument size={16} />
                   <span className="btn-plain-label">日程表</span>
@@ -578,6 +580,19 @@ export default function Bilmen() {
           onSelect={(layout) => {
             setPickingLayout(false)
             noticeExport.download(month, schedules, monthlyNote, layout, holidays)
+          }}
+        />
+      )}
+
+      {pickingScheduleLayout && (
+        <BilmenNoticeLayoutModal
+          kind="schedule"
+          month={month}
+          count={notifyTargets(schedules).length}
+          onClose={() => setPickingScheduleLayout(false)}
+          onSelect={(layout) => {
+            setPickingScheduleLayout(false)
+            scheduleExport.download(month, schedules, holidays, monthlyNote.revised_on, layout)
           }}
         />
       )}
