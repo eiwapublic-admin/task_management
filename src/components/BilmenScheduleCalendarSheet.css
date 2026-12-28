@@ -1,0 +1,196 @@
+/* ビルメン：日程表のカレンダー型（2026-12-28〜）のPDF用シート。A4縦1枚。
+   表型（BilmenScheduleSheet.css）と同じく、色は hex の生値・寸法は mm 指定
+   （html2canvas は oklch 等の新しい色関数を解釈できない）。 */
+
+.bcal-sheet {
+  display: none;
+}
+
+body.pdf-capture-mode .bcal-sheet {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  z-index: -1;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  padding: 10mm;
+  background: #fff;
+  color: #000;
+  font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'BIZ UDPGothic', Meiryo, system-ui, sans-serif;
+}
+
+.bcal-sheet * {
+  box-sizing: border-box;
+}
+
+.bcal-title {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 12mm;
+  padding-bottom: 2mm;
+  border-bottom: 0.5mm solid #000;
+}
+
+.bcal-heading {
+  font-size: 14pt;
+  font-weight: 700;
+}
+
+.bcal-title-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  white-space: nowrap;
+}
+
+.bcal-revision {
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: #c00;
+}
+
+.bcal-output-date {
+  font-size: 9pt;
+  color: #333;
+}
+
+/* カレンダー。外枠は上端・左端だけ、内側は各マスの右・下の線で1本線にする（表型と同じ） */
+.bcal-calendar {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 3mm;
+  border-top: 0.15mm solid #666;
+  border-left: 0.15mm solid #666;
+}
+
+.bcal-week-head,
+.bcal-day {
+  min-width: 0;
+  border-right: 0.15mm solid #666;
+  border-bottom: 0.15mm solid #666;
+}
+
+.bcal-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eee;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.bcal-week-head.is-sun { color: #c00; }
+.bcal-week-head.is-sat { color: #06c; }
+
+.bcal-day {
+  padding: 1mm 1.2mm;
+  font-size: 6.8pt;
+  line-height: 1.25;
+}
+
+.bcal-day.is-saturday { background: #eaf4fb; }
+.bcal-day.is-holiday { background: #fbeaf0; }
+.bcal-day.is-out { background: #f4f4f4; color: #aaa; }
+
+.bcal-day-num {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2mm;
+  margin-bottom: 0.6mm;
+}
+
+.bcal-day-num b { font-size: 11pt; }
+.bcal-day-num.is-holiday { color: #c00; }
+.bcal-day-num.is-saturday { color: #06c; }
+
+.bcal-holiday-name {
+  font-size: 6pt;
+}
+
+.bcal-event {
+  margin-bottom: 1mm;
+  padding-left: 1mm;
+  border-left: 0.7mm solid #6b5b95;
+  background: #fff;
+}
+
+.bcal-event-time {
+  color: #222;
+  white-space: nowrap;
+}
+
+.bcal-event-title {
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.bcal-enter {
+  display: inline-block;
+  margin-left: 0.6mm;
+  padding: 0 0.6mm;
+  border: 0.2mm solid #000;
+  font-size: 5.5pt;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.bcal-detail-heading {
+  flex: none;
+  margin-top: 3mm;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.bcal-detail {
+  display: grid;
+  flex: none;
+  grid-template-columns: 16mm 22mm 50mm 30mm 10mm minmax(0, 1fr);
+  margin-top: 1.5mm;
+  border-top: 0.15mm solid #666;
+  border-left: 0.15mm solid #666;
+  font-size: 7pt;
+  line-height: 1.3;
+}
+
+.bcal-detail-head,
+.bcal-detail-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 6mm;
+  padding: 0.8mm 1.2mm;
+  border-right: 0.15mm solid #666;
+  border-bottom: 0.15mm solid #666;
+}
+
+.bcal-detail-head {
+  justify-content: center;
+  background: #eee;
+  font-weight: 700;
+}
+
+.bcal-detail-cell.is-center {
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.bcal-detail-cell.is-mark {
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.bcal-footnote {
+  flex: none;
+  margin: 2mm 0 0;
+  font-size: 7.5pt;
+  color: #333;
+}

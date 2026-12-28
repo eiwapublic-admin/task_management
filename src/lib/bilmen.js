@@ -291,6 +291,43 @@ export function saveNoticeLayout(layout) {
   }
 }
 
+// 日程表PDFの型（2026-12-28〜）。どちらも載せる内容・報知対象の絞り込みは同じ。
+// 表型はこれまでの「1日1行」の表、カレンダー型は月のカレンダー（日曜始まり）の
+// マスに時刻と作業名を書き、担当会社・注意事項は下の「作業の詳細」表にまとめる
+// （依頼元がイメージ2案から案Bを選択）。用紙は useBilmenSchedulePdfExport.jsx が持つ
+export const SCHEDULE_LAYOUTS = {
+  table: {
+    label: '表型',
+    description: 'これまでの日程表。その月の全日を1日1行の表にする。',
+  },
+  calendar: {
+    label: 'カレンダー型',
+    description: '月のカレンダーに時刻と作業名を書き、担当会社・注意事項は下の表にまとめる。',
+  },
+}
+
+export const DEFAULT_SCHEDULE_LAYOUT = 'table'
+
+const SCHEDULE_LAYOUT_KEY = 'bilmen-schedule-layout'
+
+// 連絡票の版と同じく、前回選んだ型を次回の既定にする（localStorage の例外は握りつぶす）
+export function loadScheduleLayout() {
+  try {
+    const saved = localStorage.getItem(SCHEDULE_LAYOUT_KEY)
+    return saved && SCHEDULE_LAYOUTS[saved] ? saved : DEFAULT_SCHEDULE_LAYOUT
+  } catch {
+    return DEFAULT_SCHEDULE_LAYOUT
+  }
+}
+
+export function saveScheduleLayout(layout) {
+  try {
+    localStorage.setItem(SCHEDULE_LAYOUT_KEY, layout)
+  } catch {
+    /* 保存できなくてもPDFの出力自体は続けられるので無視する */
+  }
+}
+
 // メール本文・件名の変数展開（4-2）。%今月の注釈% は今月の注釈機能が未実装のため
 // 対応する変数を用意していない（Phase 2 追加分）
 export function expandMailVariables(text, { month, count }) {
