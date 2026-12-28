@@ -202,3 +202,11 @@ export async function signatureFileToPng(file) {
     URL.revokeObjectURL(url)
   }
 }
+
+// ---- 入出庫・在庫グラフ（2026-12-28） ----
+
+// 直近 years（1・3・5）年の月別集計。
+// { months: ['YYYY-MM', …], items: { [item_id]: { in: [], out: [], stock: [] } } } を返す
+export async function fetchEquipmentMonthly({ years = 1 } = {}) {
+  return authFetch(`/api/equipment/monthly?years=${encodeURIComponent(years)}`)
+}

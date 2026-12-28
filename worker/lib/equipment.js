@@ -349,11 +349,8 @@ function periodCutoff(period) {
 async function handleEquipmentTransactionListAll(req, period) {
   try {
     const supabase = getAdminClient()
-    const { data: rows, error: txnErr } = await supabase
-      .from('equipment_transactions')
-      .select(TXN_COLUMNS)
-      .order('occurred_at', { ascending: true })
-      .order('created_at', { ascending: true })
+    // 1000行で切れないよう分けて読む（2026-12-28。それまでは1回で全件を読んでいた）
+    const { data: rows, error: txnErr } = await fetchAllTransactionRows(supabase, TXN_COLUMNS)
     if (txnErr) {
       console.error('equipment-txn-list-all:', txnErr.message)
       return json({ error: '入出庫の取得に失敗しました' }, 500)
@@ -381,6 +378,95 @@ async function handleEquipmentTransactionListAll(req, period) {
   } catch (err) {
     console.error('equipment-txn-list-all 失敗:', err)
     return json({ error: '入出庫の取得に失敗しました' }, 500)
+  }
+}
+
+// 入出庫の全件を古い順に読む（2026-12-28）。PostgREST は1回の取得が1000行で切れるため、
+// 1000行ずつ分けて読む（2026-12 時点で約850件。廃棄物の年度取得で同じ切れ方をした前例あり）
+async function fetchAllTransactionRows(supabase, columns) {
+  const PAGE = 1000
+  const all = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('equipment_transactions')
+      .select(columns)
+      .order('occurred_at', { ascending: true })
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1)
+    if (error) return { error }
+    all.push(...(data || []))
+    if (!data || data.length < PAGE) break
+  }
+  return { data: all }
+}
+
+// JST の 'YYYY-MM'
+function jstMonthKey(iso) {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }).slice(0, 7)
+}
+
+// GET /api/equipment/monthly?years=1|3|5 — 入出庫・在庫グラフ用の月別集計（2026-12-28〜）。
+// 今月を含む直近 years×12 か月について、備品ごとに 入庫数・出庫数・月末在庫 を返す。
+// 月末在庫は全履歴を積み上げて計算する（期間の初めの在庫も正しく出すため）。今月は「現時点」の在庫。
+// 返り値: { months: ['YYYY-MM', …古い順], items: { [item_id]: { in: [], out: [], stock: [] } } }
+export async function handleEquipmentMonthly(req) {
+  const { error } = await requireAuth(req)
+  if (error) return error
+  try {
+    const yearsParam = Number(new URL(req.url).searchParams.get('years') || 1)
+    const years = [1, 3, 5].includes(yearsParam) ? yearsParam : 1
+    const nowKey = jstMonthKey(new Date().toISOString())
+    let y = Number(nowKey.slice(0, 4))
+    let m = Number(nowKey.slice(5, 7))
+    const months = []
+    for (let i = 0; i < years * 12; i++) {
+      months.unshift(`${y}-${String(m).padStart(2, '0')}`)
+      m -= 1
+      if (m === 0) {
+        m = 12
+        y -= 1
+      }
+    }
+    const index = new Map(months.map((k, i) => [k, i]))
+    const firstKey = months[0]
+
+    const supabase = getAdminClient()
+    const { data: rows, error: txnErr } = await fetchAllTransactionRows(supabase, 'item_id, kind, quantity, occurred_at')
+    if (txnErr) {
+      console.error('equipment-monthly:', txnErr.message)
+      return json({ error: '入出庫の集計に失敗しました' }, 500)
+    }
+
+    const n = months.length
+    const items = {}
+    for (const r of rows || []) {
+      let it = items[r.item_id]
+      if (!it) {
+        it = items[r.item_id] = { in: new Array(n).fill(0), out: new Array(n).fill(0), delta: new Array(n).fill(0), opening: 0 }
+      }
+      const key = jstMonthKey(r.occurred_at)
+      const signed = r.kind === 'in' ? r.quantity : -r.quantity
+      if (key < firstKey) {
+        it.opening += signed
+        continue
+      }
+      const i = index.get(key)
+      if (i == null) continue // 未来日付の記録（通常は無い）
+      if (r.kind === 'in') it.in[i] += r.quantity
+      else it.out[i] += r.quantity
+      it.delta[i] += signed
+    }
+    for (const it of Object.values(items)) {
+      let bal = it.opening
+      it.stock = it.delta.map((d) => (bal += d))
+      delete it.delta
+      delete it.opening
+    }
+    return json({ months, items })
+  } catch (err) {
+    console.error('equipment-monthly 失敗:', err)
+    return json({ error: '入出庫の集計に失敗しました' }, 500)
   }
 }
 

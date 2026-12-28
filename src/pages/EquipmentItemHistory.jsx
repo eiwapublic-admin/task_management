@@ -4,6 +4,7 @@ import AppHeader from '../components/AppHeader'
 import FeatureHeader from '../components/FeatureHeader'
 import EquipmentInForm from '../components/EquipmentInForm'
 import EquipmentOutForm from '../components/EquipmentOutForm'
+import EquipmentStockChart, { EquipmentChartLegend } from '../components/EquipmentStockChart'
 import { IconHome } from '../components/Icons'
 import { getCurrentUser } from '../lib/auth'
 import { todayJST, jstDateOnly } from '../lib/reports'
@@ -11,6 +12,7 @@ import {
   equipmentReasonLabel,
   fetchEquipmentItems,
   fetchEquipmentTransactions,
+  fetchEquipmentMonthly,
   deleteEquipmentTransaction,
   formatEquipmentDate,
 } from '../lib/equipment'
@@ -22,6 +24,9 @@ const PERIODS = [
   { key: '1y', label: '1年' },
   { key: 'all', label: '全期間' },
 ]
+
+// 入出庫・在庫グラフの期間（2026-12-28。依頼元の指定で 1年・3年・5年）
+const CHART_YEARS = [1, 3, 5]
 
 // 備品の履歴（5-2）。行タップで開く現行の明細部分に相当。
 export default function EquipmentItemHistory() {
@@ -47,6 +52,22 @@ export default function EquipmentItemHistory() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null) // 編集対象の入出庫レコード
+  const [chartYears, setChartYears] = useState(1)
+  const [monthly, setMonthly] = useState(null)
+  const [chartError, setChartError] = useState('')
+  // 入出庫を直したらグラフも読み直す
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    setChartError('')
+    fetchEquipmentMonthly({ years: chartYears })
+      .then((d) => alive && setMonthly(d))
+      .catch((err) => alive && setChartError(err.message))
+    return () => {
+      alive = false
+    }
+  }, [chartYears, reloadKey])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -72,6 +93,7 @@ export default function EquipmentItemHistory() {
 
   function handleSaved() {
     setEditing(null)
+    setReloadKey((k) => k + 1)
     load()
   }
 
@@ -79,6 +101,7 @@ export default function EquipmentItemHistory() {
     setEditing(null)
     try {
       await deleteEquipmentTransaction(id)
+      setReloadKey((k) => k + 1)
       load()
     } catch (err) {
       setError(err.message)
@@ -126,6 +149,43 @@ export default function EquipmentItemHistory() {
               </span>
             </div>
 
+            {/* 入出庫・在庫グラフ（2026-12-28）。期間は明細の期間とは別に 1年・3年・5年 */}
+            <section className="equipment-history-chart">
+              <div className="equipment-history-chart-head">
+                <EquipmentChartLegend showWarn={item.track_stock && item.warn_qty != null} />
+                <nav className="ui-segmented" aria-label="グラフの期間">
+                  {CHART_YEARS.map((y) => (
+                    <button
+                      key={y}
+                      type="button"
+                      className={`ui-segmented-btn${chartYears === y ? ' is-active' : ''}`}
+                      aria-pressed={chartYears === y}
+                      onClick={() => setChartYears(y)}
+                    >
+                      {y}年
+                    </button>
+                  ))}
+                </nav>
+              </div>
+              {chartError ? (
+                <p className="dashboard-error" role="alert">
+                  {chartError}
+                </p>
+              ) : !monthly || monthly.months?.length !== chartYears * 12 ? (
+                <p className="dashboard-loading">読み込み中…</p>
+              ) : (
+                <EquipmentStockChart
+                  months={monthly.months}
+                  data={monthly.items?.[item.id]}
+                  warnQty={item.warn_qty}
+                  trackStock={item.track_stock}
+                  size="large"
+                  name={item.name}
+                />
+              )}
+            </section>
+
+            <h3 className="equipment-history-list-title">入出庫の明細</h3>
             <nav className="ui-segmented" aria-label="表示期間">
               {PERIODS.map((p) => (
                 <button
