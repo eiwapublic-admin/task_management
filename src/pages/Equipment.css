@@ -532,3 +532,12 @@
   margin: 0 0 var(--space-2);
   font-size: var(--fs-md);
 }
+
+/* 履歴画面の「＜戻る」（グラフ一覧から来たとき。2026-12-28） */
+.equipment-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: var(--space-2);
+  font-weight: 700;
+}

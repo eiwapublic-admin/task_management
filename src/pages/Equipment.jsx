@@ -75,8 +75,16 @@ export default function Equipment() {
   // 'chart'＝入出庫・在庫グラフ（2026-12-28。EquipmentChartGrid）
   const [listView, setListView] = useState('item')
   const [chartYears, setChartYears] = useState(1)
-  // 機能検索の「備品の入出庫・在庫グラフ」から来たらグラフ表示にする
-  useNavStateAction('equipmentView', (v) => setListView(v))
+  // 機能検索の「備品の入出庫・在庫グラフ」から来たらグラフ表示にする（値は 'chart'）。
+  // 履歴画面の「＜戻る」からは { view: 'chart', years } で来るので、期間も戻す
+  useNavStateAction('equipmentView', (v) => {
+    if (v && typeof v === 'object') {
+      setListView(v.view || 'chart')
+      if ([1, 3, 5].includes(v.years)) setChartYears(v.years)
+    } else {
+      setListView(v)
+    }
+  })
   const slipExport = useEquipmentSlipPdfExport()
   // 出庫/入庫フォームをどの備品を選んだ状態で開くか。在庫一覧の行の「出」「入」ボタンから
   // 開いた場合はその備品のid、ヘッダの「出庫」「入庫」ボタンから開いた場合は空欄（2026-08-18）

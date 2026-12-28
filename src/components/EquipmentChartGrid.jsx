@@ -61,7 +61,8 @@ export default function EquipmentChartGrid({ items, years }) {
               type="button"
               key={item.id}
               className={`equipment-chart-card${item.disabled ? ' is-disabled' : ''}`}
-              onClick={() => navigate(`/equipment/items/${item.item_no}`)}
+              // 履歴画面の「＜戻る」でこの一覧（選んでいた期間も）へ戻れるよう、期間を渡す（2026-12-28 の依頼）
+              onClick={() => navigate(`/equipment/items/${item.item_no}`, { state: { fromChartYears: years } })}
             >
               <span className="equipment-chart-card-head">
                 <span className="equipment-chart-card-name">

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import FeatureHeader from '../components/FeatureHeader'
 import EquipmentInForm from '../components/EquipmentInForm'
 import EquipmentOutForm from '../components/EquipmentOutForm'
 import EquipmentStockChart, { EquipmentChartLegend } from '../components/EquipmentStockChart'
-import { IconHome } from '../components/Icons'
+import { IconChevronLeft, IconHome } from '../components/Icons'
 import { getCurrentUser } from '../lib/auth'
 import { todayJST, jstDateOnly } from '../lib/reports'
 import {
@@ -32,6 +32,8 @@ const CHART_YEARS = [1, 3, 5]
 export default function EquipmentItemHistory() {
   const { itemNo } = useParams()
   const navigate = useNavigate()
+  // 備品画面のグラフ一覧から来たときはその期間（1・3・5）。左上を「＜戻る」にして一覧へ戻す（2026-12-28）
+  const fromChartYears = useLocation().state?.fromChartYears ?? null
   const user = getCurrentUser()
   const readOnly = user?.role === 'owner'
   // 備品出庫限定ロール（2026-08-25追加）。当日入力分の「出庫」の修正だけ許可する
@@ -52,7 +54,7 @@ export default function EquipmentItemHistory() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null) // 編集対象の入出庫レコード
-  const [chartYears, setChartYears] = useState(1)
+  const [chartYears, setChartYears] = useState([1, 3, 5].includes(fromChartYears) ? fromChartYears : 1)
   const [monthly, setMonthly] = useState(null)
   const [chartError, setChartError] = useState('')
   // 入出庫を直したらグラフも読み直す
@@ -115,6 +117,18 @@ export default function EquipmentItemHistory() {
         <FeatureHeader
           title={item?.name || '備品の履歴'}
           leading={
+            fromChartYears != null ? (
+              <button
+                type="button"
+                className="btn-plain equipment-back-btn"
+                onClick={() => navigate('/equipment', { state: { equipmentView: { view: 'chart', years: fromChartYears } } })}
+                aria-label="グラフ一覧に戻る"
+                title="グラフ一覧に戻る"
+              >
+                <IconChevronLeft size={20} />
+                戻る
+              </button>
+            ) : (
             <button
               type="button"
               className="icon-btn-home"
@@ -124,6 +138,7 @@ export default function EquipmentItemHistory() {
             >
               <IconHome size={32} />
             </button>
+            )
           }
         />
 
