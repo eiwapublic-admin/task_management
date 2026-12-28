@@ -1,11 +1,21 @@
 import { authFetch } from './api'
 import { getToken } from './auth'
+import { currentMonthJST, shiftMonth, todayJST } from './reports'
 
 // ビルメンテナンス管理（ビルメン。Phase 1。2026-09-02〜）の API 呼び出し・共通ユーティリティ。
 // 現行 FileMaker「BKB-Mgt / 作業管理」の移行。詳細は docs/bilmen-plan.md 参照。
 
 // 管轄は2値（作業マスタ詳細ではラジオボタン。bilmen-plan 2-7）
 export const BILMEN_JURISDICTIONS = ['栄和', '小泉産業']
+
+// ビルメン画面を開いたときの年月。毎月15日（JST）以降は翌月を出す
+// （翌月の作業の準備・連絡票の配布を月の後半に行うため。2026-12-28 依頼元の指定）
+export const BILMEN_NEXT_MONTH_FROM_DAY = 15
+export function defaultBilmenMonth(today = todayJST()) {
+  const day = Number(today.slice(8, 10))
+  const month = today.slice(0, 7) || currentMonthJST()
+  return day >= BILMEN_NEXT_MONTH_FROM_DAY ? shiftMonth(month, 1) : month
+}
 
 // ---- 作業マスタ ----
 

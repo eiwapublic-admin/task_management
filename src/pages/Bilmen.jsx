@@ -34,8 +34,9 @@ import {
   notifyTargets,
   toTimeValue,
   fetchBilmenCalendarSettings,
+  defaultBilmenMonth,
 } from '../lib/bilmen'
-import { currentMonthJST, fetchHolidays, shiftMonth, todayJST, weekdayInfo } from '../lib/reports'
+import { fetchHolidays, shiftMonth, todayJST, weekdayInfo } from '../lib/reports'
 import './Dashboard.css'
 import './Bilmen.css'
 
@@ -57,7 +58,7 @@ export default function Bilmen() {
   const readOnly = isLimitedRole(getCurrentUser())
   const today = todayJST()
 
-  const [month, setMonth] = useState(currentMonthJST)
+  const [month, setMonth] = useState(() => defaultBilmenMonth(today))
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [schedules, setSchedules] = useState([])
